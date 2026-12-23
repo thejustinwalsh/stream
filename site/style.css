@@ -147,7 +147,7 @@ footer > div {
   padding: 4px 0 4px clamp(18px, 3vw, 40px);
 }
 .intro {
-  padding: clamp(38px, 4.5vw, 62px) 0 32px;
+  padding: clamp(32px, 3.7vw, 48px) 0 0;
 }
 .small,
 .live,
@@ -912,9 +912,6 @@ section + section {
   padding-top: 28px;
   border-top: 1px solid var(--line);
 }
-#replicas {
-  margin-bottom: 75px;
-}
 #first {
   margin-top: 0;
 }
@@ -1321,9 +1318,6 @@ section + section {
 .service .controls {
   display: grid;
   grid-template-columns: 1fr 1fr;
-}
-.service .watch {
-  margin-block: 20px;
 }
 #batchNote {
   min-height: 4.45em;
@@ -2493,5 +2487,206 @@ pre code {
     text-align: center;
     width: auto;
     min-width: 0;
+  }
+}
+
+/* The results stay separate from the table for the next race. */
+.intro p,
+.race-intro {
+  max-width: 790px;
+}
+.race-intro {
+  margin: 32px 0 24px;
+}
+.race-intro h2 {
+  font-size: clamp(24px, 2.4vw, 32px);
+}
+.race-intro p {
+  font-size: 18px;
+  color: #303950;
+}
+.race-intro p + p,
+.race-code p + p {
+  margin-top: 10px;
+}
+.race {
+  background:
+    radial-gradient(ellipse at top right, #324ff3 2%, transparent 65%),
+    linear-gradient(145deg, #172a6a, #0f1736 88%);
+  color: white;
+  padding: 22px clamp(23px, 3vw, 42px) 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  isolation: isolate;
+  position: relative;
+}
+.race::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  opacity: 0.16;
+  background: repeating-conic-gradient(#fff 0 25%, transparent 0 50%) 0 0 / 42px 42px;
+  mask-image: linear-gradient(224deg, #000, transparent 45%);
+}
+.race .reset {
+  color: white;
+  background: #0a14464d;
+}
+.race .reset:hover:enabled {
+  background: #112775;
+}
+.race-title {
+  font-size: clamp(34px, 4vw, 55px);
+  letter-spacing: -0.06em;
+  line-height: 1.05;
+  font-weight: 760;
+  font-style: italic;
+  margin: 18px 0 24px;
+}
+.podium {
+  width: 100%;
+  color: inherit;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.podium th,
+.podium td {
+  text-align: left;
+  padding: 11px 0;
+  border-bottom: 1px solid #ffffff38;
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.podium thead th {
+  font: 12px var(--mono);
+  text-transform: uppercase;
+  color: #d4dcff;
+  letter-spacing: 0.06em;
+}
+.podium th:first-child {
+  width: 22%;
+}
+.podium tr > :last-child {
+  text-align: right;
+}
+.podium tbody td:last-child {
+  font-weight: 650;
+  color: #91ffe1;
+}
+.podium tbody td.racing {
+  font: 14px var(--mono);
+  color: #c6d7ff;
+}
+.liveSettings {
+  margin: 16px 0 12px;
+}
+.liveSettings > div {
+  display: grid;
+  grid-template-columns: 22% 1fr auto;
+  align-items: baseline;
+  padding: 10px 0;
+  color: var(--dim);
+  border-top: 1px solid var(--line);
+}
+.liveSettings strong {
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.liveSettings code {
+  font-size: 14px;
+}
+.service .controls {
+  margin-bottom: 0;
+}
+.service .controls button {
+  min-width: 0;
+}
+.service button:disabled {
+  opacity: 0.64;
+}
+.race-code .example-code {
+  padding: 24px;
+}
+.race-code .example-code pre {
+  min-width: 0;
+  white-space: pre-wrap;
+  font-size: clamp(13px, 1.24vw, 15px);
+}
+.race-code .bar + pre {
+  margin: 12px 0 18px;
+}
+.prose details + p,
+.prose .aside .codebox + p {
+  margin-top: 16px;
+}
+.prose .aside .codebox {
+  margin-bottom: 20px;
+}
+.prose details h3 {
+  font-size: 22px;
+  margin-top: 16px;
+}
+#start {
+  margin-bottom: 72px;
+}
+@media (max-width: 680px) {
+  .race-intro {
+    margin: 22px 0 18px;
+  }
+  .race-intro p {
+    font-size: 16px;
+  }
+  .race {
+    padding: 10px 18px 16px;
+  }
+  .race-title {
+    margin: 6px 0 8px;
+  }
+  .podium th,
+  .podium td {
+    padding: 6px 0;
+    font-size: 17px;
+  }
+  .podium thead th {
+    font-size: 10px;
+  }
+  #batch .experiment {
+    padding: 16px;
+  }
+  .liveSettings {
+    margin: 9px 0;
+    font-size: 15px;
+  }
+  .liveSettings > div {
+    padding: 6px 0;
+  }
+  .race-code .example-code {
+    padding: 16px;
+  }
+  #batch .controls {
+    margin-top: 10px;
+  }
+  .links a:nth-child(n):not(.source) {
+    display: inline-block;
+    width: auto;
+    min-width: 0;
+  }
+  .links {
+    display: grid;
+    grid-template-columns: repeat(6, auto);
+    gap: 6px;
+    font-size: 12px;
+    justify-content: space-between;
+  }
+}
+@media (max-width: 430px) {
+  .links {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0 8px;
+    text-align: center;
+    font-size: 13px;
   }
 }

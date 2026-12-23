@@ -2,7 +2,7 @@ import { createWorld } from 'koota'
 import { DeferredUpdate, LiveUpdate, Needs } from '@automata-pinata/stream'
 import { store } from './batch.stream.ts'
 
-// The service decides when a batch ends. The SDK decides which changes are ready.
+// Each race is one batch. The host awards the podium in two steps.
 export async function createBatch([initial, update] = BATCH_RELEASES) {
   const world = createWorld()
   const { Labels, Rules } = store
@@ -10,6 +10,8 @@ export async function createBatch([initial, update] = BATCH_RELEASES) {
   let target = initial.version
   let busy = false
   let vetoed = false
+  let round = 0
+  let awarded = []
 
   function release({ plan, objects }) {
     return {
@@ -20,11 +22,20 @@ export async function createBatch([initial, update] = BATCH_RELEASES) {
       },
     }
   }
-  const decode = (assets) => ({ version: assets.bytes('version')[0] })
+
   const session = await store.connect(
     world,
     release(initial),
-    { Labels: decode, Rules: decode },
+    {
+      Labels({ json }) {
+        const { version, title } = json('race')
+        return { version, title }
+      },
+      Rules({ json }) {
+        const { version, points } = json('race')
+        return { version, points }
+      },
+    },
     {
       canActivate(type) {
         if (type !== Rules) return true
@@ -33,6 +44,14 @@ export async function createBatch([initial, update] = BATCH_RELEASES) {
       },
     },
   )
+
+  function startNext() {
+    if (busy) return
+    awarded = [world.get(Rules).points[0]]
+    round++
+    busy = true
+  }
+
   async function dispose() {
     await session.dispose()
     world.destroy()
@@ -42,7 +61,7 @@ export async function createBatch([initial, update] = BATCH_RELEASES) {
     await session.ready()
     session.commit(LiveUpdate)
     session.commit(DeferredUpdate)
-    busy = true
+    startNext()
   } catch (error) {
     await dispose()
     throw error
@@ -57,13 +76,23 @@ export async function createBatch([initial, update] = BATCH_RELEASES) {
       vetoed,
       reads,
     }),
+    scoreboard: () => ({
+      title: world.get(Labels).title,
+      points: [...world.get(Rules).points],
+      awarded: [...awarded],
+      round,
+    }),
     async stage() {
       if (target === update.version) return
       await session.update(release(update))
       target = update.version
     },
     commit: session.commit,
+    startNext,
     finish() {
+      if (!busy) return
+      const [, second, third] = world.get(Rules).points
+      awarded.push(second, third)
       busy = false
     },
     dispose,

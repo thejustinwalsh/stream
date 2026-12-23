@@ -13,7 +13,7 @@ const words = {
   reading: [
     'Read in progress',
     'Finish read',
-    'The reader has the request. Commit now, or remove the emitter to cancel it.',
+    'The colors are still loading. Try Commit before you finish the read.',
   ],
   ready: [
     'Palette ready',
@@ -23,7 +23,7 @@ const words = {
   active: [
     'Glow active',
     'Remove emitter',
-    'Select a particle to inspect its hue. Remove the emitter to leave the effect pending removal.',
+    'New particles get Glow automatically. Remove the emitter to see how long that lasts.',
   ],
   withdrawing: [
     'Removal pending',
@@ -222,7 +222,7 @@ export function showReplicas(bind) {
         note = 'Only the graph needs an update. Both clients already have all the files they need.'
       else
         note =
-          'Each client needs a new palette. The revisions beside the bars show what the clients have now.'
+          'The bars show the next transfer. The codes beside them identify the prints still on display.'
       write('syncNote', note)
       for (const id of ['resetCopies', 'edit', 'pattern']) $(id).disabled = false
       $('sync').disabled = !pending
@@ -231,66 +231,73 @@ export function showReplicas(bind) {
 }
 export async function showBatch(bind) {
   let batch = await createBatch()
-  let changed = []
   bind(
     {
       batchReset: async () => {
         await batch.dispose()
         batch = await createBatch()
-        changed = []
       },
       stage: () => batch.stage(),
-      labels: () => {
-        changed = batch.commit(LiveUpdate)
-      },
-      rules: () => {
-        changed = batch.commit(DeferredUpdate)
-      },
-      finish: () => batch.finish(),
+      labels: () => batch.commit(LiveUpdate),
+      rules: () => batch.commit(DeferredUpdate),
+      finish: () => (batch.state().busy ? batch.finish() : batch.startNext()),
     },
     (action) => {
       const { busy, target, labels, rules, reads, vetoed } = batch.state()
-      const ready = target === 2
-      write('batchStatus', busy ? 'Batch in progress' : 'Batch complete')
-      write('batchReads', reads + (reads === 1 ? ' read' : ' reads'))
-      write('batchLabels', 'v' + labels)
-      write('batchRules', 'v' + rules)
-      for (const node of $('policyCode').querySelectorAll('pre'))
-        node.classList.toggle('ran', node.dataset.call === action)
-      $('stage').disabled = ready
-      $('finish').disabled = !busy
-      $('labels').disabled = !ready || labels === 2
-      $('rules').disabled = !ready || rules === 2
-      const next = !ready
+      const { title, points, awarded, round } = batch.scoreboard()
+      const loaded = target === 2
+      const next = !loaded
         ? 'stage'
         : labels === 1
           ? 'labels'
-          : rules === 1
-            ? busy && vetoed
-              ? 'finish'
-              : 'rules'
-            : busy
-              ? 'finish'
-              : null
-      for (const id of ['stage', 'finish', 'labels', 'rules']) $(id).classList.toggle('primary', id === next)
-      let note = 'Both features use v1. The service read one byte for both.'
-      if (action === 'stage')
-        note = 'Stream prepared v2. The service still uses v1 for both features. Commit the labels.'
-      if (action === 'finish')
-        note = ready
-          ? 'The batch ended. Commit the rules to use v2 for the next batch.'
-          : 'The batch ended. Prepare v2 to apply the changes between batches.'
-      if (action === 'labels')
+          : rules === 1 && !(busy && vetoed)
+            ? 'rules'
+            : 'finish'
+      const call = action === 'finish' && busy ? 'start' : action
+      for (const node of $('policyCode').querySelectorAll('pre'))
+        node.classList.toggle('ran', node.dataset.call === call)
+      write('batchStatus', 'Race ' + round + (busy ? ' · In progress' : ' · Final'))
+      write('batchTarget', loaded ? 'Update loaded' : 'Update available')
+      write('batchReads', reads + (reads === 1 ? ' file read' : ' file reads'))
+      write('batchLabels', 'v' + labels)
+      write('batchRules', 'v' + rules)
+      write('raceTitle', title)
+      write('activeTitle', title)
+      write('activePoints', points.join(' / '))
+      for (let i = 0; i < 3; i++) {
+        const cell = $('score' + (i + 1))
+        cell.textContent = awarded[i] === undefined ? 'Racing' : awarded[i] + ' pts'
+        cell.classList.toggle('racing', awarded[i] === undefined)
+      }
+      $('stage').disabled = loaded
+      $('labels').disabled = !loaded || labels === 2
+      $('rules').disabled = !loaded || rules === 2
+      $('finish').disabled = false
+      write('finish', busy ? 'Finish race' : 'Start next race')
+      for (const id of ['stage', 'finish', 'labels', 'rules'])
+        $(id).classList.toggle('primary', id === next)
+      let note
+      if (!loaded)
         note =
-          'The log now uses v2. ' +
-          (rules === 1 ? 'The service still uses v1 for the rules.' : 'The rules also use v2.')
-      if (action === 'rules')
+          'One file contains a new title, “Night Cup”, and double points. Load the update to see what changes.'
+      else if (action === 'rules' && busy && rules === 1)
         note =
-          !changed.length && vetoed
-            ? 'canActivate returned false because the batch is running. Finish it and try the same commit again.'
-            : 'The next batch will use v2. The service reused the byte it read earlier.'
-      if (labels === 2 && rules === 2)
-        note = 'Both features use v2. The second commit reused the version byte from the first read of v2.'
+          'Mika is still racing. The server returned false to keep second place at 8 points. Finish the race, then apply the points.'
+      else if (rules === 2 && awarded[0] !== points[0])
+        note =
+          'The new table is active. Ari keeps the 10 points already awarded. Start the next race to see the new first-place score.'
+      else if (rules === 2 && labels === 1)
+        note = 'The server now awards double points. You can still change the title independently.'
+      else if (rules === 2)
+        note = busy
+          ? 'Ari earned 20 points this time. Finish the race to see how many Mika and Sol earn.'
+          : 'All three drivers earned double points. Stream prepared both changes with one read of the new file.'
+      else if (!busy)
+        note = 'The results are final. Apply points now to change the table for the next race.'
+      else if (labels === 2) note = 'The new title is live. Try Apply points while Mika is still racing.'
+      else
+        note =
+          'The update is ready. The display still uses both original values. Try applying the new title.'
       write('batchNote', note)
     },
   )

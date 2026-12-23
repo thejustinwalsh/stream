@@ -42,6 +42,12 @@ test(
         })
       })
       await page.goto(base)
+      const ids = await page.locator('[id]').evaluateAll((nodes) => nodes.map((n) => n.id))
+      assert.deepEqual(
+        ids.filter((id, i) => ids.indexOf(id) !== i),
+        [],
+        'IDs must be unique',
+      )
       const click = (id) => page.locator('#' + id).click()
       const text = (id) => page.locator('#' + id).textContent()
       async function count(n) {
@@ -222,20 +228,45 @@ test(
       await labPhase('idle')
       assert.equal(await text('calls'), '0 reads')
 
+      const scores = () => page.locator('.podium tbody td:last-child').allTextContents()
+      assert.deepEqual(await scores(), ['10 pts', 'Racing', 'Racing'])
+      assert.equal(await text('batchTarget'), 'Update available')
       await click('stage')
+      assert.equal(await text('batchTarget'), 'Update loaded')
+      assert.equal(await text('raceTitle'), 'Race results')
+      assert.equal(await text('activePoints'), '10 / 8 / 6')
       await click('labels')
       await click('rules')
       assert.equal(await text('batchLabels'), 'v2')
       assert.equal(await text('batchRules'), 'v1')
       assert.match(await text('batchNote'), /false/)
+      assert.equal(await text('raceTitle'), 'Night Cup')
       await click('finish')
+      assert.deepEqual(await scores(), ['10 pts', '8 pts', '6 pts'])
       assert.equal(await text('batchRules'), 'v1')
       await click('rules')
       assert.equal(await text('batchRules'), 'v2')
-      assert.equal(await text('batchReads'), '2 reads')
+      assert.equal(await text('batchReads'), '2 file reads')
+      assert.equal(await text('activePoints'), '20 / 16 / 12')
+      assert.deepEqual(await scores(), ['10 pts', '8 pts', '6 pts'])
+      await click('finish')
+      assert.deepEqual(await scores(), ['20 pts', 'Racing', 'Racing'])
+      await click('finish')
+      assert.deepEqual(await scores(), ['20 pts', '16 pts', '12 pts'])
+      await noOverflow()
       await click('batchReset')
       await page.locator('#stage:enabled').waitFor()
-      assert.equal(await text('batchReads'), '1 read')
+      assert.equal(await text('batchReads'), '1 file read')
+      assert.deepEqual(await scores(), ['10 pts', 'Racing', 'Racing'])
+
+      await click('stage')
+      await click('finish')
+      await click('finish')
+      await click('rules')
+      assert.deepEqual(await scores(), ['10 pts', 'Racing', 'Racing'])
+      assert.equal(await text('activePoints'), '10 / 8 / 6')
+      await click('batchReset')
+      await page.locator('#stage:enabled').waitFor()
 
       const art = () => page.locator('#poster').innerHTML()
       const original = await art()
@@ -292,12 +323,16 @@ test(
       await noOverflow()
       if (width === 390) {
         await page.setViewportSize({ width: 320, height: 700 })
+        const summaries = await page.locator('details > summary').all()
+        for (const summary of summaries) await summary.click()
         await noOverflow()
         assert.deepEqual(
           await page
             .locator('pre:visible')
             .evaluateAll((nodes) =>
-              nodes.filter((node) => node.scrollWidth > node.clientWidth + 1).map((node) => node.textContent),
+              nodes
+                .filter((node) => node.scrollWidth > node.clientWidth + 1)
+                .map((node) => node.textContent),
             ),
           [],
         )

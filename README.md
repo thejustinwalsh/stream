@@ -1,6 +1,8 @@
 # Stream
 
-**Stream loads features for a running [Koota](https://github.com/pmndrs/koota) world.** Your code keeps reading the current state while Stream prepares a change. You choose when to commit it. A service can [apply new rules between batches](https://tjw.dev/stream/#batch) without a render loop.
+**Stream is an experimental TypeScript library for updating features while an app runs.** Declare which files and other features each one needs. Stream prepares and verifies the files, shares reads and tracks which features are still in use. Your app decides when to apply a change.
+
+In a racing league, [double points can start while drivers are still racing](https://tjw.dev/stream/#batch). The server can change the scoreboard title immediately and keep the same scoring table for everyone in that race. Both values come from one file. The example uses [Koota](https://github.com/pmndrs/koota) traits to store the active values.
 
 [Try it in the browser](https://tjw.dev/stream/) · [Run the example](#run-it-locally) · [Authoring](docs/authoring.md) · [API](docs/api.md)
 

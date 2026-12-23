@@ -81,12 +81,10 @@ async function showWorld() {
       if (!emitters && action === 'remove') {
         note = 'Stream removed Glow from all ' + count + ' particles. The particles stayed in the world.'
       } else if (!emitters) {
-        note =
-          'Each star is a Koota entity with a Particle trait. Add an emitter to request Glow for all ' +
-          count +
-          '.'
+        note = 'Add an emitter to light up all ' + count + ' stars.'
       } else if (action === 'spawn') {
-        note = 'The listener gave the new particle Glow. The query now finds ' + glowing + ' particles.'
+        note =
+          'The new star got the same effect immediately. The query now finds ' + glowing + ' particles.'
       } else if (action === 'remove') {
         note = 'One request remains. Remove the last emitter to see what stays in the world.'
       } else if (emitters === 2) {
@@ -271,7 +269,7 @@ async function showDelivery() {
               ? 'Print ' +
                 current +
                 ' now uses the new inputs. Select Palette only to check whether Stream reads the pattern again.'
-              : 'Select Palette or Pattern to inspect the file size and hash prefix.'
+              : 'Prepare an update. The new colors will arrive before the new pattern.'
           description = 'Print ' + current + ' uses ' + live.palette + ' and ' + live.pattern + '.'
           break
         case 'waiting':
@@ -279,7 +277,7 @@ async function showDelivery() {
           message =
             'The palette for ' +
             letter +
-            ' arrived. The pattern is on hold. Select Corrupt pattern to change one bit before delivery.'
+            ' arrived. The pattern is on hold. Deliver it or try sending a damaged copy.'
           description = 'Stream received the palette for ' + letter + '. Print ' + current + ' stays live.'
           break
         case 'failed':
