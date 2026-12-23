@@ -2,9 +2,9 @@
 // Plans contain data for a fixed host vocabulary, never executable callbacks.
 import { readFile } from 'node:fs/promises'
 import { isDeepStrictEqual } from 'node:util'
-import { LoroDoc, decodeImportBlobMeta } from 'loro-crdt'
 
-import { digest, revision, normalize, project } from './plan.mjs'
+import { readCatalog, snapshotRows } from './catalog.mjs'
+import { digest, normalize, project } from './plan.mjs'
 export { digest, select, tick, verifyPlan } from './plan.mjs'
 
 export const game = (...features) => features.flat()
@@ -65,47 +65,19 @@ async function describe(item, blobs) {
   return normalize(row)
 }
 
-// Local authoring is additive. Snapshot bytes have peer history, and are
-// deliberately excluded from plan identity. Divergent definitions for the
-// same feature survive merge as separate keys so the compiler can flag them.
 export async function snapshot(declarations, blobs = new Map()) {
-  const doc = new LoroDoc()
-  try {
-    const catalog = doc.getMap('features')
-    const seen = new Set()
-    for (const item of declarations) {
-      const row = await describe(item, blobs)
-      if (seen.has(row.id)) throw Error('Duplicate feature ' + row.id)
-      seen.add(row.id)
-      catalog.set(row.id + ':' + revision(row), JSON.stringify(row))
-    }
-    return doc.export({ mode: 'snapshot' })
-  } finally {
-    doc.free()
+  const rows = new Map()
+  for (const item of declarations) {
+    const row = await describe(item, blobs)
+    if (rows.has(row.id)) throw Error('Duplicate feature ' + row.id)
+    rows.set(row.id, row)
   }
+  return snapshotRows(rows.values())
 }
 
 export function merge(snapshots, options) {
-  const doc = new LoroDoc()
-  try {
-    for (const bytes of snapshots) {
-      if (decodeImportBlobMeta(bytes, true).mode !== 'snapshot') throw Error('Expected a Loro snapshot')
-      doc.import(bytes)
-    }
-    if (doc.isShallow()) throw Error('Incomplete authoring history')
-    const rows = doc
-      .getMap('features')
-      .entries()
-      .map(([key, value]) => {
-        const row = JSON.parse(value)
-        if (key !== row.id + ':' + revision(row) || !isDeepStrictEqual(row, normalize(row)))
-          throw Error('Invalid declaration snapshot')
-        return row
-      })
-    return { plan: project(rows, options), snapshot: doc.export({ mode: 'snapshot' }), blobs: new Map() }
-  } finally {
-    doc.free()
-  }
+  const { rows, snapshot } = readCatalog(snapshots)
+  return { plan: project(rows, options), snapshot, blobs: new Map() }
 }
 
 export async function compile(declarations, options) {

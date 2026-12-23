@@ -1,3 +1,4 @@
+import { showCompiler } from './inside.mjs'
 import { createParticles } from './particles.mjs'
 import { showSession, showReplicas, showBatch } from './labs.mjs'
 import { createPrint } from './runtime.mjs'
@@ -328,6 +329,11 @@ async function showDelivery() {
   )
 }
 
-Promise.all([showWorld(), showDelivery(), showSession(bind), showReplicas(bind), showBatch(bind)]).catch(
-  showError,
-)
+Promise.all([
+  showWorld(),
+  showDelivery(),
+  showSession(bind),
+  showReplicas(bind),
+  showBatch(bind),
+  showCompiler(bind),
+]).catch(showError)

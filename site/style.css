@@ -1414,3 +1414,634 @@ pre code {
     margin-block: 0;
   }
 }
+
+/* The compiler trace and the two Loro experiments. */
+.trace,
+.mergeLab,
+.peersLab {
+  --pad: clamp(20px, 2.6vw, 34px);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+}
+.traceLeft,
+.traceRead,
+.mergeLab,
+.peersLab {
+  padding: var(--pad);
+}
+.traceLeft,
+.traceRead,
+.runPalette,
+.mergeCards > div,
+.peer {
+  min-width: 0;
+}
+.traceLeft,
+.mergeCards,
+.peerPair {
+  background:
+    radial-gradient(#d4d8e4 0.8px, transparent 1px) 0 0 / 11px 11px,
+    #f3f5fa;
+}
+.traceLeft label,
+.peersLab > .bar,
+.mergeFoot strong {
+  font-weight: 650;
+  letter-spacing: -0.035em;
+  font-size: 20px;
+}
+#hueValue {
+  color: var(--blue);
+  font: 600 17px var(--mono);
+  margin-left: 5px;
+}
+#endHue {
+  display: block;
+  width: 100%;
+  margin: 6px 0;
+  height: 36px;
+  cursor: pointer;
+  appearance: none;
+  background: transparent;
+  --spectrum: linear-gradient(
+    to right,
+    hsl(0 85% 54%),
+    hsl(60 85% 54%) 23.53%,
+    hsl(120 85% 54%) 47.06%,
+    hsl(180 85% 54%) 70.59%,
+    hsl(240 85% 54%) 94.12%,
+    hsl(255 85% 54%)
+  );
+}
+#endHue::-webkit-slider-runnable-track {
+  height: 12px;
+  border-radius: 10px;
+  background: var(--spectrum);
+}
+#endHue::-moz-range-track {
+  height: 12px;
+  border-radius: 10px;
+  background: var(--spectrum);
+}
+#endHue::-webkit-slider-thumb {
+  appearance: none;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  margin-top: -7px;
+  background: transparent;
+  border: 5px solid white;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+#endHue::-moz-range-thumb {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: transparent;
+  border: 5px solid white;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+#sourceBytes {
+  font: 600 14px var(--mono);
+}
+.flow {
+  margin-top: 20px;
+}
+.flowRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  position: relative;
+}
+.flowRow button {
+  margin-inline: 14px;
+  background: var(--paper);
+  border: 1.5px solid #a8b2c8;
+  color: var(--ink);
+  padding: 9px 4px;
+  min-width: 0;
+}
+.flowRow:last-child button {
+  grid-column: 1/-1;
+  justify-self: center;
+  width: calc(50% - 28px);
+}
+.flowRow button code {
+  display: block;
+  color: var(--dim);
+  font: 13px/1.5 var(--mono);
+}
+.flowRow button span {
+  display: block;
+  font: 11px/1.1 var(--mono);
+  color: var(--dim);
+}
+.flowRow button.changed {
+  border-color: var(--blue);
+  background: #e4ebff;
+}
+.flowRow button.changed span,
+.flowRow button.changed code {
+  color: #183dc9;
+}
+.flowRow button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+}
+.flow svg {
+  width: 100%;
+  height: 27px;
+  display: block;
+  overflow: visible;
+}
+.flow path {
+  stroke-width: 2;
+  stroke: #9da8ba;
+  vector-effect: non-scaling-stroke;
+  fill: none;
+}
+.flow path.changed {
+  stroke: var(--blue);
+}
+.flow svg.requiresEdge {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 26px;
+  height: 16px;
+  transform: translate(-50%, -50%);
+}
+.scope {
+  align-self: center;
+  text-align: center;
+  font: 600 12px/1.4 var(--mono);
+}
+.scope small {
+  display: block;
+  font: 12px var(--mono);
+  color: var(--dim);
+  margin-top: 5px;
+}
+.traceRead {
+  background: #121b36;
+  color: white;
+  display: flex;
+  flex-direction: column;
+}
+.traceRead .small,
+.traceRead a,
+.traceRead .reset {
+  color: #98dfff;
+}
+.traceRead .reset:hover:enabled {
+  background: #2a3658;
+}
+.traceRead a {
+  font: 13px var(--mono);
+}
+.traceRead h3 {
+  margin: 20px 0 10px;
+}
+.traceRead p {
+  color: #d7ddf6;
+  font-size: 16px;
+}
+.hashPair {
+  margin: 18px 0 6px;
+  font-size: 12px;
+  color: #b6c6e7;
+}
+.hashPair div {
+  display: grid;
+  grid-template-columns: 57px 1fr;
+  gap: 10px;
+  padding-block: 8px;
+  border-top: 1px solid #394463;
+}
+.hashPair code {
+  overflow-wrap: anywhere;
+  color: white;
+  font: 12px/1.35 var(--mono);
+}
+.hashPair code.changed {
+  color: #a1f4d7;
+}
+#traceInput {
+  background: #0b132c;
+  padding: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font: 12.5px/1.45 var(--mono);
+  color: #c8e8ff;
+  border-radius: 8px;
+  height: 218px;
+  flex: auto;
+}
+#traceStatus {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.runPalette,
+.snapshotLine,
+.caseBar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.runPalette {
+  grid-column: 1/-1;
+  padding: 16px var(--pad);
+  font-size: 14px;
+  border-top: 1px solid var(--line);
+}
+#glowStrip,
+.peerColors {
+  display: flex;
+  gap: 4px;
+  align-items: stretch;
+  min-height: 28px;
+}
+#glowStrip {
+  flex: 1;
+}
+#glowStrip:empty,
+.missing {
+  background: repeating-linear-gradient(125deg, #e4e8f2 0 3px, transparent 3px 8px);
+  border-radius: 6px;
+}
+:is(#glowStrip, .peerColors) i {
+  flex: 1;
+  border-radius: 4px;
+}
+.snapshotLine {
+  justify-content: space-between;
+  padding: 18px 0;
+  margin: 20px 0;
+  border-block: 1px solid var(--line);
+}
+.snapshotLine strong {
+  display: block;
+  font: 600 18px var(--mono);
+}
+.snapshotLine small,
+.peer small {
+  color: var(--dim);
+  display: block;
+  margin-top: 5px;
+}
+.mergeLab,
+.peersLab {
+  display: block;
+  max-width: 880px;
+  margin-inline: auto;
+}
+.caseBar {
+  justify-content: center;
+  gap: 8px;
+}
+.caseBar button[aria-pressed='true'] {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+.mergeCards,
+.peerPair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 22px calc(var(--pad) * -1);
+  padding: var(--pad);
+  gap: clamp(16px, 3vw, 34px);
+  border-block: 1px solid var(--line);
+}
+.mergeCards > div,
+.peer {
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--paper);
+  border: 1px solid #c8cbd6;
+}
+.mergeCards strong {
+  display: block;
+  letter-spacing: -0.03em;
+  margin-top: 6px;
+}
+.keys {
+  margin-block: 12px;
+  display: grid;
+  gap: 5px;
+  align-content: start;
+  min-height: 61px;
+}
+.keys code {
+  background: #e8edff;
+  color: #1d39b2;
+  border-radius: 4px;
+  font: 13px var(--mono);
+  padding: 6px;
+}
+.arrival {
+  margin-block: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 15px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.checkResult {
+  font: 600 13px/1.5 var(--mono);
+  color: var(--mint);
+  overflow-wrap: anywhere;
+}
+.rejected {
+  color: #a13410;
+}
+.mergeFoot p,
+.peerFoot p {
+  margin-top: 12px;
+  min-height: 3.2em;
+  font-size: 16px;
+}
+.peerFoot p {
+  text-align: center;
+}
+.peerColors {
+  margin: 14px 0;
+}
+.peerField,
+.vector > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.peerField,
+.vector {
+  font-size: 14px;
+  color: var(--dim);
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.peerField :is(code, strong) {
+  color: var(--ink);
+  font: 600 13px/1.3 var(--mono);
+}
+.vector > div {
+  margin-top: 7px;
+}
+.vector code {
+  padding: 7px 2px;
+  text-align: center;
+  flex: 1;
+  border-radius: 4px;
+  font: 600 12px var(--mono);
+  background: #dfe8ff;
+  color: #183dc9;
+}
+.vector code.absent {
+  background: #eeeef2;
+  color: var(--dim);
+}
+.peer button {
+  display: block;
+  width: 100%;
+  margin: 12px auto 0;
+}
+.peer small {
+  text-align: center;
+  font: 12px/1.5 var(--mono);
+}
+@media (max-width: 960px) {
+  .links {
+    gap: 16px;
+  }
+  .links .source {
+    padding-left: 12px;
+  }
+  .flowRow button {
+    font-size: 13px;
+  }
+}
+@media (max-width: 820px) {
+  .trace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .flow {
+    max-width: 500px;
+    margin-inline: auto;
+  }
+  #traceInput {
+    height: 280px;
+  }
+  .mergeCards > div,
+  .peer {
+    padding: 12px;
+  }
+}
+@media (max-width: 760px) {
+  .links {
+    font-size: 13px;
+    gap: 11px;
+  }
+}
+@media (max-width: 680px) {
+  .links {
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .trace,
+  .mergeLab,
+  .peersLab {
+    --pad: 16px;
+  }
+  .mergeCards,
+  .peerPair {
+    gap: 8px;
+    padding: 11px 8px;
+  }
+  .mergeCards > div,
+  .peer {
+    padding: 11px 8px;
+  }
+  .peerField {
+    flex-direction: column;
+    align-items: start;
+    gap: 2px;
+  }
+  .peerField,
+  .vector {
+    font-size: 13px;
+  }
+  .vector code {
+    font-size: 11px;
+    padding: 7px 1px;
+  }
+  .vector code:first-child {
+    flex: 1.5;
+  }
+  .peer small {
+    font-size: 11px;
+  }
+  .caseBar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+  .caseBar button,
+  .peer button,
+  .hueActions button {
+    font-size: 13px;
+    padding: 9px 4px;
+    height: 100%;
+  }
+  .peer button {
+    height: auto;
+  }
+  .mergeCards strong {
+    font-size: 14px;
+    min-height: 2.4em;
+  }
+  .keys code,
+  .checkResult {
+    font-size: clamp(10px, 2.8vw, 13px);
+  }
+  .keys code {
+    padding: 5px 2px;
+  }
+  .keys {
+    min-height: 54px;
+  }
+  .mergeFoot p,
+  .peerFoot p {
+    font-size: 15px;
+    min-height: 6em;
+  }
+  #sourceBytes {
+    font-size: 12px;
+  }
+  .runPalette {
+    gap: 9px;
+  }
+  #stripNote {
+    text-align: center;
+    width: 100%;
+  }
+  .flowRow button {
+    margin-inline: 11px;
+  }
+  .flow svg.requiresEdge {
+    width: 22px;
+  }
+  .flowRow:last-child button {
+    width: calc(50% - 22px);
+  }
+  .scope {
+    font-size: 11px;
+  }
+  .hashPair div {
+    display: block;
+  }
+  .hashPair code {
+    display: block;
+    margin-top: 3px;
+  }
+}
+@media (max-width: 420px) {
+  .links a:nth-child(n):not(.source) {
+    width: 22%;
+    text-align: center;
+  }
+  .links a:first-child {
+    width: 25%;
+  }
+  .links {
+    justify-content: center;
+    gap: 0 8px;
+  }
+  .links a:nth-child(2) {
+    min-width: 61px;
+  }
+  #sourceBytes {
+    letter-spacing: -0.04em;
+  }
+  .flowRow button {
+    font-size: 12px;
+  }
+  .flowRow button code {
+    font-size: 11px;
+  }
+}
+@media (max-width: 350px) {
+  #sourceBytes {
+    font-size: 10.5px;
+  }
+  .mergeCards > div,
+  .peer {
+    padding-inline: 5px;
+  }
+  .peer button,
+  .caseBar button {
+    font-size: 12px;
+  }
+  .vector code,
+  .peer small {
+    font-size: 10px;
+  }
+}
+
+.deltaHash {
+  background: #22437f;
+  color: #fff;
+  border-radius: 3px;
+}
+#firstA,
+#firstB {
+  min-height: 3em;
+}
+.opHistory {
+  width: 100%;
+  border-collapse: collapse;
+  font: 14px var(--mono);
+  text-align: left;
+  margin-block: 22px;
+  background: var(--paper);
+}
+.opHistory td,
+.opHistory th {
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.opHistory th {
+  font:
+    600 14px/1.5 'Helvetica Neue',
+    Helvetica,
+    Arial,
+    sans-serif;
+  color: var(--dim);
+}
+.opHistory td:first-child {
+  color: var(--blue);
+  font-weight: 600;
+}
+.opHistory tr:nth-child(3) {
+  background: #d8f6eb;
+}
+@media (max-width: 540px) {
+  .opHistory,
+  .opHistory th {
+    font-size: clamp(10px, 2.8vw, 13px);
+  }
+  .opHistory td,
+  .opHistory th {
+    padding-inline: 3px;
+  }
+  .opHistory td:nth-child(2) {
+    max-width: 64px;
+  }
+}
+
+#traceInput .tok-property {
+  white-space: nowrap;
+}

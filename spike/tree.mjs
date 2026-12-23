@@ -1,8 +1,4 @@
-import init, { LoroDoc, VersionVector, decodeImportBlobMeta } from '#stream-loro'
-
-// The package maps browsers to the asynchronous Wasm loader. The Node entry
-// initializes itself synchronously. In either host createTree() stays sync.
-if (typeof init === 'function') await init()
+import { LoroDoc, VersionVector, importMode } from './loro.mjs'
 
 // A revision is one Loro register. Concurrent authors cannot splice the asset
 // list of one revision into another's systems. Release switches are independent.
@@ -31,12 +27,10 @@ function write(node, { definition, available }) {
 function checkWire(bytes, mode, subscriber) {
   if (!(bytes instanceof Uint8Array)) throw Error('Expected Loro bytes')
   try {
-    const meta = decodeImportBlobMeta(bytes, true)
-    meta.partialStartVersionVector.free()
-    meta.partialEndVersionVector.free()
-    if (meta.mode === 'shallow-snapshot' && !subscriber)
+    const actual = importMode(bytes)
+    if (actual === 'shallow-snapshot' && !subscriber)
       throw Error('Shallow snapshots require a read-only subscriber')
-    if (!['snapshot', 'shallow-snapshot', 'update'].includes(meta.mode) || (mode && meta.mode !== mode))
+    if (!['snapshot', 'shallow-snapshot', 'update'].includes(actual) || (mode && actual !== mode))
       throw Error('Expected Loro ' + (mode ?? 'snapshot or update'))
   } catch (error) {
     // Loro's decoder can throw raw strings.

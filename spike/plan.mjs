@@ -30,7 +30,7 @@ export function assetDescriptor({ id, hash, size, type }) {
 
 // Compare plain data field by field. Object key order is irrelevant while
 // array order and unexpected fields are significant for a compiled plan.
-function sameData(value, expected) {
+export function sameData(value, expected) {
   if (Object.is(value, expected)) return true
   if (!value || !expected || typeof value !== 'object' || typeof expected !== 'object') return false
   if (Object.getPrototypeOf(value) !== Object.getPrototypeOf(expected)) return false

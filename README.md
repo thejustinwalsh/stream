@@ -36,6 +36,8 @@ export default [
 
 `On` selects `LiveUpdate`. Required inputs must use the same update policy, so the palette declares `LiveUpdate` too.
 
+[Change one byte in the compiler](https://tjw.dev/stream/#compiler) and inspect the Loro map keys and group revisions. Then [send edits between two offline authors](https://tjw.dev/stream/#peers) and watch their version vectors converge.
+
 ### 2. Connect the graph to your world
 
 [emitters.ts](examples/emitters.ts) compiles the declaration into a plan and a map of objects keyed by content hash. The reader looks up each object in memory. Stream checks the bytes before the `Glow` decoder reads them.

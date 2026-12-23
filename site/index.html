@@ -6,7 +6,7 @@
     <title>When new data takes effect · Stream and Koota</title>
     <meta
       name="description"
-      content="Stop a palette read, apply a Koota trait, and compare the bytes two clients need to catch up. Each example runs in your browser."
+      content="Change one byte, trace a Koota feature through the compiler, and sync two offline authors with Loro. Run each experiment in your browser."
     />
     <meta property="og:title" content="When a Koota query changes · Stream" />
     <meta
@@ -32,8 +32,9 @@
         >
 
         <div class="links">
-          <a href="#koota">Koota</a><a href="#commit">Commit</a><a href="#batch">Service</a
-          ><a href="#delivery">Updates</a><a href="#replicas">Loro</a
+          <a href="#koota">Koota</a><a href="#compiler">Compiler</a><a href="#commit">Commit</a
+          ><a href="#batch">Service</a><a href="#delivery">Updates</a><a href="#replicas">Bytes</a
+          ><a href="#peers">Loro</a
           ><a class="source" href="https://github.com/thejustinwalsh/stream">GitHub ↗</a>
         </div>
       </nav>
@@ -147,14 +148,294 @@ function updateGlow() {
             <code>Glow</code> first, Stream leaves that value alone, even during cleanup.
           </p>
           <p>
-            At build time, the
+            The entire palette comes from two numbers in <code>Uint8Array.of(30, 210)</code>. Change one
+            number to trace how it reaches a particle.
+          </p>
+        </div>
+      </section>
+
+      <section id="compiler" aria-labelledby="compiler-title">
+        <div class="prose">
+          <h2 id="compiler-title">One byte changes three revisions</h2>
+          <p>
+            Change the last hue from 210 to 211. The stars would look almost identical. The build gives
+            <code>Palette</code>, <code>Glow</code> and the whole plan new revisions.
+          </p>
+          <p>
+            Flip the last bit and follow the blue lines. Select any box to inspect the exact data behind its
+            hash. Look for the one box that stays the same.
+          </p>
+        </div>
+        <div class="sheet trace">
+          <div class="traceLeft">
+            <div class="bar">
+              <label for="endHue">Last hue <output id="hueValue" for="endHue">210°</output></label>
+              <button class="reset" id="resetHue" disabled>Reset</button>
+            </div>
+            <input id="endHue" type="range" min="0" max="255" value="210" disabled />
+            <div class="bar hueActions">
+              <code id="sourceBytes"></code>
+              <button id="flipBit" class="primary" disabled>Flip last bit</button>
+            </div>
+            <div class="flow" role="group" aria-label="Hash inputs from file to plan">
+              <div class="flowRow rawFile">
+                <button data-part="file" disabled>hues <code></code><span></span></button>
+                <div class="scope">File · SHA-256<small id="fileHex"></small></div>
+              </div>
+              <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+                <path data-edge="file" d="M25 0V10" />
+              </svg>
+              <div class="flowRow">
+                <button data-part="PaletteKey" disabled>Palette key <code></code><span></span></button>
+                <button data-part="GlowKey" disabled>Glow key <code></code><span></span></button>
+              </div>
+              <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+                <path data-edge="PaletteKey" d="M25 0V10" />
+                <path data-edge="GlowKey" d="M75 0V10" />
+              </svg>
+              <div class="flowRow">
+                <button data-part="Palette" disabled>Palette revision <code></code><span></span></button>
+                <button data-part="Glow" disabled>Glow revision <code></code><span></span></button>
+                <svg class="requiresEdge" viewBox="0 0 26 16" aria-hidden="true">
+                  <path data-edge="Palette" d="M0 8H24M18 2L24 8L18 14" />
+                </svg>
+              </div>
+              <svg viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true">
+                <path data-edge="plan" d="M25 0V5H75V0M50 5V10" />
+              </svg>
+              <div class="flowRow">
+                <button data-part="plan" disabled>Plan revision <code></code><span></span></button>
+              </div>
+            </div>
+          </div>
+          <div class="traceRead">
+            <div class="bar"><span class="small" id="traceType"></span><a id="traceSource">Source ↗</a></div>
+            <h3 id="traceTitle"></h3>
+            <p id="traceWhy"></p>
+            <div class="hashPair">
+              <div>Original <code id="oldHash"></code></div>
+              <div>Current <code id="newHash"></code></div>
+            </div>
+            <div class="bar">
+              <span class="small" id="traceLabel"></span
+              ><button class="reset" id="formatInput" disabled>Exact input</button>
+            </div>
+            <pre id="traceInput" tabindex="0" aria-labelledby="traceLabel"></pre>
+            <div id="traceStatus" role="status"></div>
+          </div>
+          <div class="runPalette">
+            <button id="tryPalette" disabled>Run in Koota</button>
+            <div id="glowStrip" aria-hidden="true"></div>
+            <span id="stripNote" role="status">Read the hues from 12 particles.</span>
+          </div>
+        </div>
+        <div class="prose">
+          <h3>From TypeScript to a Loro map</h3>
+          <p>
+            At build time,
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/compiler.mjs">compileGraph</a>
+            checks the constructors in
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/examples/glow.stream.ts"
+              >glow.stream.ts</a
+            >. It turns each feature into a record. The compiler calls that record a <em>row</em>.
+          </p>
+          <p>
+            For <code>Asset</code>, the
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/index.mjs">compiler</a> hashes
+            the file bytes with SHA-256 and keeps the bytes in a separate map. Only the reference goes into
+            the row.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const hash = digest(bytes)
+blobs.set(hash, bytes)
+row.assets.push({
+  id: part.id, hash, size: bytes.length, type
+})</code></pre>
+          </div>
+          <p>
+            Select <strong>Palette key</strong> above. You’ll find the file hash inside the row. Select
+            <strong>Glow key</strong> and look at <code>requires</code>. It contains the name
+            <code>Palette</code>. That name stays the same for every hue.
+          </p>
+          <p>
+            The raw row calls <code>LiveUpdate</code> by its original wire name, <code>nextFrame</code>. A
+            call to <code>session.commit(LiveUpdate)</code> applies prepared changes, including in a service
+            without a display.
+          </p>
+          <p>
+            Stream puts the fields in a fixed order and sorts the dependencies and assets. It hashes the UTF-8
+            bytes of the resulting JSON. The feature name and that hash form a
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/catalog.mjs">Loro map key</a>.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const doc = new LoroDoc()
+const catalog = doc.getMap('features')
+
+for (const row of rows) {
+  const key = row.id + ':' + revision(row)
+  catalog.set(key, JSON.stringify(row))
+}
+
+const snapshot = doc.export({ mode: 'snapshot' })</code></pre>
+          </div>
+          <div class="snapshotLine">
+            <div>
+              <strong id="snapshotSize"></strong><small>Binary Loro snapshot · two map entries</small>
+            </div>
+            <button id="saveSnapshot" disabled>Save snapshot</button>
+          </div>
+          <p>
+            Save the snapshot to open this exact map in Loro. The snapshot includes the document’s edit
+            history. Two builds can produce different snapshot bytes and still describe the same plan.
+          </p>
+          <h3>Where Glow picks up the change</h3>
+          <p>
+            Stream reads the rows back from Loro and
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/plan.mjs">builds the plan</a>.
+            It follows <code>requires</code> first, so it can calculate the revision of
+            <code>Palette</code> before <code>Glow</code>.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const dependencies = row.requires.map(visit)
+const hash = revision({
+  row,
+  dependencies: dependencies.map(d =&gt; d.revision)
+})</code></pre>
+          </div>
+          <p>
+            Stream hashes the row itself again, this time with its dependency revisions. The map key stays out
+            of that calculation.
+          </p>
+          <p>
+            Select <strong>Glow revision</strong>. The last entry in its hash input is the revision of
+            <code>Palette</code>. That one value explains why unchanged code can need a new revision. The plan
+            includes both revisions.
+          </p>
+          <p>
+            Return the slider to 210. Every hash returns to its original value. This plan depends on the
+            selected rows. Each slider position builds a fresh snapshot.
+          </p>
+          <h3>What this page ships</h3>
+          <p>
+            The
             <a href="https://github.com/thejustinwalsh/stream/blob/main/site/compile-particles.mjs"
-              >compiler</a
+              >site build</a
             >
-            records the size and hash of the palette in a plan. This page ships the two bytes alongside that
-            plan. The
-            <a href="https://github.com/thejustinwalsh/stream#shared-effects-in-koota">decoder</a> can read
-            them without a network request.
+            embeds the plan and a lookup table in JavaScript. The table stores <code>[30, 210]</code> under
+            the file hash. The authoring snapshot stays behind.
+          </p>
+          <p>
+            In Node, <code>compileParticles</code> copies the bytes into ordinary arrays so the result can
+            travel as JSON.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">export async function compileParticles() {
+  const { plan, blobs } = await compileGraph(
+    new URL('../examples/glow.stream.ts', import.meta.url)
+  )
+  const objects = Object.fromEntries(
+    Array.from(blobs, ([hash, bytes]) =&gt; [hash, [...bytes]])
+  )
+  return { plan, objects }
+}</code></pre>
+          </div>
+          <p>
+            The
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/build.mjs">bundler</a>
+            substitutes that result for <code>PARTICLE_RELEASE</code>. The palette occupies two bytes once the
+            reader reconstructs it. Its JavaScript representation takes more space.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const { plan, objects } = PARTICLE_RELEASE
+const read = async (hash) =&gt; Uint8Array.from(objects[hash])</code></pre>
+          </div>
+          <p>
+            Moving the slider reuses the checked rows. Your browser rebuilds the map and plan with the
+            compiler’s own functions. <strong>Run in Koota</strong> opens a separate world with that plan. The
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/particles.mjs">reader</a> turns
+            the two numbers back into bytes, and Stream checks their size and hash before decoding them.
+          </p>
+        </div>
+      </section>
+
+      <section id="merge" aria-labelledby="merge-title">
+        <div class="prose">
+          <h2 id="merge-title">Two authors, one map</h2>
+          <p>
+            Suppose you write <code>Glow</code> while a colleague works on <code>Palette</code>. Each of you
+            exports a snapshot. Each snapshot holds half the information needed to build <code>Glow</code>.
+          </p>
+          <p>
+            One author could build the same plan with a plain map. Loro lets the two authors keep independent
+            copies and merge their work later.
+          </p>
+          <p>
+            Read each column from top to bottom. Both copies import the same snapshots in opposite orders. The
+            map shows eight digits of each key’s hash. Try <strong>Same palette</strong>, then
+            <strong>Different palettes</strong>.
+          </p>
+        </div>
+        <div class="sheet mergeLab">
+          <div class="caseBar" role="group" aria-label="Choose what the two authors write">
+            <button id="splitCase" disabled>Split work</button>
+            <button id="sameCase" disabled>Same palette</button>
+            <button id="conflictCase" disabled>Different palettes</button>
+          </div>
+          <div class="mergeCards">
+            <div>
+              <div class="small">First import · A</div>
+              <strong id="declA"></strong>
+              <div class="keys" id="keysA"></div>
+              <div class="checkResult" id="firstA"></div>
+              <div class="arrival">↓ &nbsp; Import B</div>
+              <div class="keys" id="lastA"></div>
+              <div class="checkResult" id="resultA"></div>
+            </div>
+            <div>
+              <div class="small">First import · B</div>
+              <strong id="declB"></strong>
+              <div class="keys" id="keysB"></div>
+              <div class="checkResult" id="firstB"></div>
+              <div class="arrival">↓ &nbsp; Import A</div>
+              <div class="keys" id="lastB"></div>
+              <div class="checkResult" id="resultB"></div>
+            </div>
+          </div>
+          <div class="mergeFoot">
+            <div class="bar">
+              <strong id="mergeMatch"></strong><button id="replayRows" disabled>Replay A</button>
+            </div>
+            <p id="mergeNote" role="status"></p>
+          </div>
+        </div>
+        <div class="prose">
+          <h3>Two correct copies of an invalid build</h3>
+          <p>
+            Loro implements a <strong>conflict-free replicated data type</strong> (CRDT). Authors can change
+            local copies independently. Once both copies receive the same edits, they agree on the map.
+            Replaying the same update leaves the map unchanged.
+          </p>
+          <p>
+            With <strong>Same palette</strong>, both authors write the same key and value. With
+            <strong>Different palettes</strong>, the file hashes differ. Each definition gets its own key, so
+            both survive the merge.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const { rows } = readCatalog([a, b])
+const plan = project(rows, { roots: ['Glow'] })</code></pre>
+          </div>
+          <p>
+            <code>readCatalog</code> imports each snapshot into one Loro document and checks every key against
+            its row. <code>project</code> needs exactly one definition of each selected feature. It rejects
+            two versions of <code>Palette</code> even when both readers agree on every key.
+          </p>
+          <p>
+            To fix the build, choose one palette and export a fresh catalog with that definition. Reordering
+            the imports preserves the conflict.
+          </p>
+          <p>
+            The <a href="#peers">live tree experiment</a> uses another data model. There you can edit a
+            feature and switch it off at the same time.
           </p>
         </div>
       </section>
@@ -510,6 +791,140 @@ const snapshot = author.tree
             The two numbers measure separate decisions. Loro uses the client’s version to find missing edits.
             The client uses content hashes to find missing files. Even a client that needs a full snapshot can
             keep its cached files.
+          </p>
+        </div>
+      </section>
+      <section id="peers" aria-labelledby="peers-title">
+        <div class="prose">
+          <h2 id="peers-title">Two edits while offline</h2>
+          <p>
+            Start with the same two hues, 30 and 210. This time, both authors share a snapshot of a
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/tree.mjs">Loro tree</a>. We
+            built it separately from the <a href="#compiler">compiler’s map</a>.
+          </p>
+          <p>
+            A changes the last hue to 135. B switches the palette off. Neither author has seen the other edit.
+          </p>
+          <p>
+            Send <strong>B to A</strong> first. Both copies now block Glow. Check their file hashes before you
+            send the second edit.
+          </p>
+        </div>
+        <div class="sheet peersLab">
+          <div class="bar">
+            <strong id="treeState"></strong><button class="reset" id="peerReset" disabled>Reset</button>
+          </div>
+          <div class="peerPair">
+            <div class="peer">
+              <div class="small">Author A</div>
+              <div class="peerColors" id="colorsA"></div>
+              <div class="peerField"><span>Palette hash</span><code id="peerHashA"></code></div>
+              <div class="peerField"><span>Available</span><strong id="availableA"></strong></div>
+              <div class="peerField"><span>Glow</span><strong id="eligibilityA"></strong></div>
+              <div class="peerField"><span>Local bytes</span><code id="localA"></code></div>
+              <div class="vector">
+                <span>Version vector</span>
+                <div id="vectorA"></div>
+              </div>
+              <button class="primary" id="sendA" disabled>Send A to B</button>
+              <small id="packetA"></small>
+            </div>
+            <div class="peer">
+              <div class="small">Author B</div>
+              <div class="peerColors" id="colorsB"></div>
+              <div class="peerField"><span>Palette hash</span><code id="peerHashB"></code></div>
+              <div class="peerField"><span>Available</span><strong id="availableB"></strong></div>
+              <div class="peerField"><span>Glow</span><strong id="eligibilityB"></strong></div>
+              <div class="peerField"><span>Local bytes</span><code id="localB"></code></div>
+              <div class="vector">
+                <span>Version vector</span>
+                <div id="vectorB"></div>
+              </div>
+              <button class="primary" id="sendB" disabled>Send B to A</button>
+              <small id="packetB"></small>
+            </div>
+          </div>
+          <div class="peerFoot">
+            <div class="caseBar">
+              <button id="peerReplay" disabled>Replay edits</button>
+              <button id="peerEnable" disabled>Enable and sync</button>
+              <button id="peerFetch" disabled>Fetch file on B</button>
+            </div>
+            <p id="peerNote" role="status"></p>
+          </div>
+        </div>
+        <div class="prose">
+          <h3>Inside the edits</h3>
+          <p>
+            This table reads the operations from the authors’ outgoing packets, including unsent edits. Each
+            label pairs the writer with an operation number, starting at one.
+          </p>
+          <table class="opHistory">
+            <thead>
+              <tr>
+                <th>Operation</th>
+                <th>Follows</th>
+                <th>Field</th>
+                <th>Value</th>
+              </tr>
+            </thead>
+            <tbody id="operations"></tbody>
+          </table>
+          <p id="opNote"></p>
+          <p>
+            <code>A·1</code> and <code>B·1</code> both follow the last operation in the original snapshot.
+            Neither follows the other. That makes the edits concurrent, even if one arrived much later.
+          </p>
+          <h3>Two fields on one node</h3>
+          <p>
+            Each node has a position in the tree. The node holds two values that can change independently.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const data = node.data
+data.set('definition', definition)
+data.set('available', available)</code></pre>
+          </div>
+          <p>
+            A’s edit replaces <code>definition</code>, a JSON string containing the asset reference. B’s edit
+            writes <code>available</code>. After both edits arrive, the new hash survives and the switch stays
+            off.
+          </p>
+          <p>
+            If two authors replace <code>definition</code> concurrently, Loro picks one value for that field.
+            The entire definition travels together. The <a href="#merge">compiler map</a> deliberately keeps
+            competing revisions under separate keys.
+          </p>
+          <h3>How much of the edit travels</h3>
+          <p>
+            A version vector records how many operations a copy has seen from each peer. The three counters
+            identify the original build, A and B. The first six operations created two nodes and wrote two
+            fields on each.
+          </p>
+          <p>
+            Watch B’s counter on both sides when you enable the palette. B writes one more operation and sends
+            everything since the last shared version.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const from = b.version()
+b.setAvailable('palette', true)
+const update = b.delta(from)
+a.receive(update, 'update')</code></pre>
+          </div>
+          <p>
+            Choose <strong>Enable and sync</strong>. B sends that update to A. Both copies now consider Glow
+            eligible because the palette is available. B still lacks the file.
+          </p>
+          <p>
+            <strong>Fetch file on B</strong> copies the two bytes from A’s store. The tree stays unchanged.
+            The
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/peer-demo.mjs">two authors</a>
+            run in this tab. The byte labels show encoded data in memory, before any network overhead. The
+            version vectors count operations.
+          </p>
+          <p>
+            In a running application, those checks happen in sequence. Loro merges incoming edits. Stream
+            checks dependencies. The reader gets the files. Your code chooses
+            <a href="#commit">when to commit</a>.
           </p>
         </div>
       </section>

@@ -1,5 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { hash } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
+import { merge } from '../spike/index.mjs'
 import { once } from 'node:events'
 import { chromium, webkit } from 'playwright'
 import { createSiteServer } from './serve.mjs'
@@ -70,6 +73,70 @@ test(
       assert.equal(await text('numParticles'), '13')
       await click('clear')
       assert.equal(await text('numParticles'), '12')
+
+      const part = (name) => page.locator('[data-part="' + name + '"]')
+      const glowKey = await part('GlowKey').textContent()
+      const hue = page.locator('#endHue')
+      await click('flipBit')
+      assert.equal(await hue.inputValue(), '211')
+      assert.equal(await part('GlowKey').textContent(), glowKey)
+      assert.equal(await page.locator('[data-part].changed').count(), 5)
+      assert.equal(await page.locator('#traceInput .deltaHash').count(), 1)
+      await click('formatInput')
+      assert.equal(hash('sha256', await text('traceInput')), await text('newHash'))
+      await part('PaletteKey').click()
+      assert.equal('Palette:' + hash('sha256', await text('traceInput')), await text('newHash'))
+      await part('file').click()
+      assert.equal(await text('traceInput'), '1e d3')
+      await click('tryPalette')
+      await page.locator('#glowStrip i').last().waitFor()
+      assert.match(await text('stripNote'), /12 particles · 30° to 211°/)
+      await part('plan').click()
+      const download = page.waitForEvent('download')
+      await click('saveSnapshot')
+      const saved = await download
+      const compiled = merge([new Uint8Array(await readFile(await saved.path()))])
+      assert.equal(compiled.plan.revision, await text('newHash'))
+      await saved.delete()
+      await hue.press('Home')
+      assert.equal(await text('fileHex'), '1e 00 · 2 bytes')
+      await click('resetHue')
+      assert.equal(await page.locator('[data-part].changed').count(), 0)
+      assert.equal(await text('resultA'), await text('resultB'))
+      await click('sameCase')
+      assert.equal(await text('mergeMatch'), 'Same 2 keys')
+      await click('conflictCase')
+      const error = 'Conflicting definitions of Palette'
+      assert.equal(await text('resultA'), error)
+      assert.equal(await text('resultB'), error)
+      await click('replayRows')
+      assert.equal(await text('mergeMatch'), 'Same 3 keys')
+      await noOverflow()
+      await click('splitCase')
+      assert.equal(await text('resultA'), 'Plan ' + (await text('newHash')).slice(0, 10))
+
+      const bFirst = width === 390
+      await click(bFirst ? 'sendB' : 'sendA')
+      assert.equal(await text('treeState'), 'Trees differ')
+      if (bFirst) {
+        assert.equal(await text('eligibilityA'), 'blocked')
+        assert.notEqual(await text('peerHashA'), await text('peerHashB'))
+      }
+      await click(bFirst ? 'sendA' : 'sendB')
+      assert.equal(await text('treeState'), 'Trees agree')
+      assert.equal(await text('localB'), 'Missing')
+      assert.equal(await text('vectorB'), 'Base 6A 1B 1')
+      await click('peerReplay')
+      assert.equal(await page.locator('#operations tr').count(), 2)
+      await click('peerEnable')
+      assert.equal(await text('eligibilityB'), 'eligible')
+      assert.equal(await text('localB'), 'Missing')
+      assert.equal(await page.locator('#operations tr').count(), 3)
+      await click('peerFetch')
+      assert.equal(await text('localB'), '1e 87')
+      assert.equal(await text('vectorB'), 'Base 6A 1B 2')
+      await click('peerReset')
+      await noOverflow()
 
       const unstyled = await page
         .locator('pre code[data-lang=ts]')
