@@ -9,26 +9,26 @@ const write = (id, value) => {
 }
 const short = (hash) => hash.slice(0, 8)
 const words = {
-  idle: ['No emitter', 'Start read', 'Start a read. The reader will wait until you select Finish read.'],
+  idle: ['No emitter', 'Start read', 'Start read pauses the first request before the palette arrives.'],
   reading: [
     'Read in progress',
     'Finish read',
-    'The reader paused before it returned the palette. Select Commit to check the result.',
+    'The reader has the request. Commit now, or remove the emitter to cancel it.',
   ],
   ready: [
     'Palette ready',
     null,
-    'The decoder read both bytes. The query still finds zero particles. Select Commit to apply Glow.',
+    'Both bytes are ready. Add a particle before committing to check whether it gets a color.',
   ],
   active: [
     'Glow active',
     'Remove emitter',
-    'Select a circle to read its hue. Remove the emitter when you want to see how cleanup works.',
+    'Select a particle to inspect its hue. Remove the emitter to leave the effect pending removal.',
   ],
   withdrawing: [
     'Removal pending',
     null,
-    'No emitter needs the effect now. The particles keep Glow until you commit the removal.',
+    'With no emitters left, will a new particle get a color? Add one before the next commit.',
   ],
 }
 
@@ -58,6 +58,10 @@ export async function showSession(bind) {
         changes = lab.commit()
       },
       spawnLab: () => lab.spawn(),
+      cancelLab: async () => {
+        await lab.drop()
+        line = 'drop'
+      },
     },
     (action) => {
       const { phase, emitters, reads, bytes, glowing, particles } = lab.state()
@@ -123,8 +127,12 @@ export async function showSession(bind) {
         note = 'Stream removed Glow. All ' + particles.length + ' particles stayed in the world.'
       if (action === 'spawnLab')
         note = glowing
-          ? 'The new particle matches immediately. Koota calls the listener that Stream installed when you committed Glow.'
-          : 'The new particle has no Glow trait. It will receive one when you commit the effect.'
+          ? 'The listener is still active. It gave this particle Glow as soon as it joined the world.'
+          : 'This particle has no color yet. It will join the query when you commit Glow.'
+      if (action === 'cancelLab')
+        note =
+          'The last request disappeared before activation. No particle acquired Glow. Try committing now.'
+      $('cancelLab').hidden = $('cancelLab').disabled = phase !== 'reading' && phase !== 'ready'
       write('labNote', note)
       $('stepLab').hidden = !step
       if (step) write('stepLab', step)
@@ -209,7 +217,7 @@ export function showReplicas(bind) {
           ? 'Both clients start with the same snapshot and two files. Change the palette.'
           : 'Both clients now match the author. The bars show how many bytes each client received.'
       else if (delta.matches && snapshot.matches)
-        note = 'The graph matches again. Loro still records the edits between these versions.'
+        note = 'The final print matches the cached one. Loro still has edits to send.'
       else if (!delta.blobBytes && !snapshot.blobBytes)
         note = 'Only the graph needs an update. Both clients already have all the files they need.'
       else
@@ -279,11 +287,10 @@ export async function showBatch(bind) {
       if (action === 'rules')
         note =
           !changed.length && vetoed
-            ? 'The batch still uses v1. The policy returned false. Finish the batch to allow v2.'
+            ? 'canActivate returned false because the batch is running. Finish it and try the same commit again.'
             : 'The next batch will use v2. The service reused the byte it read earlier.'
       if (labels === 2 && rules === 2)
-        note =
-          'Both features now use v2. One read supplied the new byte, even though the commits ran separately.'
+        note = 'Both features use v2. The second commit reused the version byte from the first read of v2.'
       write('batchNote', note)
     },
   )

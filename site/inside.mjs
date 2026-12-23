@@ -20,13 +20,13 @@ const steps = {
     'Loro map',
     'The Palette row',
     'catalog',
-    'The file hash sits inside assets. A different file changes this row and the key that Loro stores it under.',
+    'Look for the hash under assets. Change the last byte and the row gets a different map key.',
   ],
   GlowKey: [
     'Loro map',
     'The Glow row',
     'catalog',
-    'Glow names Palette in requires. Its row stays identical when the contents of Palette change.',
+    'The requires list contains the name Palette. Changing a hue leaves that name, and this key, unchanged.',
   ],
   Palette: [
     'Plan',
@@ -38,13 +38,13 @@ const steps = {
     'Plan',
     'Glow depends on Palette',
     'plan',
-    'Glow keeps its own row. Stream includes the revision of Palette in the hash input below, under dependencies.',
+    'The dependencies list contains the revision of Palette. Flip the last bit and watch that entry change.',
   ],
   plan: [
     'Plan',
     'The ordered plan',
     'plan',
-    'Both group revisions enter the final hash. The simulation digest stays fixed because these features use LiveUpdate.',
+    'The plan includes both feature revisions. Only deferred features enter simDigest, so these edits leave it unchanged.',
   ],
 }
 
@@ -224,7 +224,7 @@ function compareImports(model, bind) {
     split: [
       'Glow',
       'Palette · 210',
-      'Each author supplies one row. Either order gives Stream everything it needs to build Glow.',
+      'A defines Glow. B supplies the Palette row that Glow requires. Both orders produce the same plan.',
     ],
     same: [
       'Glow + Palette · 210',
@@ -290,7 +290,8 @@ function compareImports(model, bind) {
 }
 
 function peerMessage(state, action) {
-  if (action === 'peerReplay') return 'Both copies received the same edits again. Their counters stayed put.'
+  if (action === 'peerReplay')
+    return 'Loro recognized both operation IDs. Replaying them left the counters unchanged.'
   if (state.fetchedBytes)
     return 'B copied ' + state.fetchedBytes + ' file bytes. Neither version vector changed.'
   if (state.enabled)
@@ -319,8 +320,8 @@ function showOperations(changes) {
   write(
     'opNote',
     changes.length === 2
-      ? 'The table shows the file hash for definition. Send both edits and choose Enable and sync to add another operation.'
-      : 'B·2 follows both edits. Replaying the older switch can’t turn the palette off again.',
+      ? 'For definition, the table shows the first ten digits of the file hash. Enable and sync adds a third operation.'
+      : 'B·2 depends on both original edits. It turns the new palette on.',
   )
 }
 

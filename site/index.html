@@ -3,15 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>When new data takes effect · Stream and Koota</title>
+    <title>Updating a running Koota world · Stream</title>
     <meta
       name="description"
       content="Change one byte, trace a Koota feature through the compiler, and sync two offline authors with Loro. Run each experiment in your browser."
     />
-    <meta property="og:title" content="When a Koota query changes · Stream" />
+    <meta property="og:title" content="Updating a running Koota world · Stream" />
     <meta
       property="og:description"
-      content="Follow a shared effect from its first request to its last use. Pause the loader and check the actual Koota query at each step."
+      content="Pause a palette read, commit a change to a Koota world, and see how two offline edits merge in Loro."
     />
     <meta property="og:type" content="article" />
     <meta property="og:image" content="https://tjw.dev/stream/koota.jpg" />
@@ -32,19 +32,19 @@
         >
 
         <div class="links">
-          <a href="#koota">Koota</a><a href="#compiler">Compiler</a><a href="#commit">Commit</a
-          ><a href="#batch">Service</a><a href="#delivery">Updates</a><a href="#replicas">Bytes</a
-          ><a href="#peers">Loro</a
+          <a href="#koota">Koota</a><a href="#commit">Commit</a><a href="#architecture">Palette</a
+          ><a href="#batch">Service</a><a href="#compiler">Compiler</a><a href="#delivery">Updates</a
+          ><a href="#replicas">Bytes</a><a href="#peers">Loro</a
           ><a class="source" href="https://github.com/thejustinwalsh/stream">GitHub ↗</a>
         </div>
       </nav>
     </header>
     <main id="top" class="page">
       <div class="intro">
-        <h1>When new data takes effect</h1>
+        <h1>Updating a running Koota world</h1>
         <p>
-          Select <strong>Add emitter</strong> to light the stars over the lake. The emitter asks Stream for a
-          palette. Each star is a Koota entity with a <code>Particle</code> trait.
+          Stream loads a feature while your application keeps running. You call <code>commit</code> when you
+          want Koota queries to see the change.
         </p>
       </div>
       <noscript
@@ -66,9 +66,9 @@
             </div>
           </div>
           <div class="experiment">
-            <h2 id="first">Particles with Glow</h2>
+            <h2 id="first">Sharing a palette</h2>
             <p id="instructions" aria-live="polite">
-              All 12 particles start without Glow. The query below counts only the particles that have it.
+              Each star is a Koota entity with a Particle trait. Add an emitter to request Glow for all 12.
             </p>
             <div class="controls">
               <button class="primary" id="add" disabled>Add emitter</button>
@@ -89,13 +89,13 @@
         </div>
         <div class="prose">
           <p>
-            Add a second emitter. The number of requests doubles, yet the query still finds 12 particles. Add
-            one particle and the count rises to 13. The new particle gets its color immediately.
+            An emitter is a Koota entity with the tag <code>Needs(Glow)</code>. It asks Stream to apply the
+            effect to every particle over the lake. This example calls <code>commit</code> for you.
           </p>
           <p>
-            Stream keeps a different count. It listens for Koota entities that gain or lose the
-            <code>Needs(Glow)</code> tag. The first tag starts a palette read. When the last tag goes away,
-            Stream can remove the <code>Glow</code> traits it added.
+            Add a second emitter, then remove one. All 12 stars keep their colors because one emitter still
+            needs the effect. Remove the last emitter and Stream takes <code>Glow</code> off the particles.
+            The particles stay in the world.
           </p>
           <h3>How a particle gets its color</h3>
         </div>
@@ -139,31 +139,319 @@ function updateGlow() {
         </div>
         <div class="prose">
           <p>
-            <code>Requires(Palette)</code> gives the decoder access to two bytes. It reads 30 and 210 as the
-            endpoints of a range of hues. A particle halfway through its life gets a hue of 120°, or green.
+            <code>On(Particle)</code> applies to particles that already exist and to any you add while the
+            effect is active. If a particle already has <code>Glow</code>, Stream leaves that trait in place.
+            The color calculation still runs on every particle in the query.
           </p>
           <p>
-            <code>On(Particle)</code> tells Stream where to put <code>Glow</code>. Stream checks the particles
-            that already exist and listens for new ones. If your code gave a particle its own
-            <code>Glow</code> first, Stream leaves that value alone, even during cleanup.
+            <code>Requires(Palette)</code> lets the decoder read two bytes from <code>hues</code>. Hue starts
+            at 30° and ends at 210°. At age 0.5, the calculation gives 120°, or green.
+          </p>
+        </div>
+      </section>
+
+      <section id="commit" aria-labelledby="commit-title">
+        <div class="prose">
+          <h2 id="commit-title">When the query changes</h2>
+          <p>
+            Choose <strong>Start read</strong>, then <strong>Commit</strong> before the bytes arrive. You’ll
+            get <code>[]</code>. That call made no changes, and Stream won’t repeat it when the read finishes.
+          </p>
+        </div>
+        <div class="sheet lab">
+          <div class="example-code">
+            <div class="bar">
+              <span>Koota session</span><button id="resetLab" class="reset">↺ Reset</button>
+            </div>
+            <div id="activeCode">
+              <pre><code data-lang="ts">const matches = world.query(
+  Particle, Glow
+)</code></pre>
+              <pre data-line="request"><code data-lang="ts">const emitter = world.spawn(
+  Needs(Glow)
+)</code></pre>
+              <pre data-line="deliver"><code data-lang="ts">await session.ready()</code></pre>
+              <pre data-line="apply"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
+              <pre data-line="drop"><code data-lang="ts">emitter.destroy()
+await session.ready()</code></pre>
+              <pre data-line="withdraw"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
+            </div>
+            <div class="return"><small>Last commit</small><output id="lastCommit">No calls yet</output></div>
+          </div>
+          <div class="experiment">
+            <div class="bar">
+              <span class="small" id="labPhase">World state</span><span id="calls"></span>
+            </div>
+            <div
+              class="sample"
+              id="membership"
+              role="group"
+              aria-label="Select a particle to read its traits"
+            ></div>
+            <output id="sampleValue"></output>
+            <dl class="watch">
+              <div>
+                <dt>Palette bytes</dt>
+                <dd id="labBytes">–</dd>
+              </div>
+              <div>
+                <dt>Emitters</dt>
+                <dd id="labNeeds">–</dd>
+              </div>
+              <div>
+                <dt><code>matches.length</code></dt>
+                <dd id="labCount">–</dd>
+              </div>
+            </dl>
+            <p id="labNote" aria-live="polite">Start a read to request Glow.</p>
+            <div class="controls">
+              <button class="primary" id="stepLab" disabled>Start read</button>
+              <button id="commitLab" disabled>Commit</button>
+              <button id="spawnLab" disabled>Add particle</button
+              ><button id="cancelLab" hidden disabled>Remove emitter</button>
+            </div>
+          </div>
+        </div>
+        <div class="prose">
+          <p>
+            Choose <strong>Finish read</strong>, then add a particle. The palette is ready. The new particle
+            still has no color because <code>session.ready()</code> only waits for preparation.
           </p>
           <p>
-            The entire palette comes from two numbers in <code>Uint8Array.of(30, 210)</code>. Change one
-            number to trace how it reaches a particle.
+            Choose <strong>Commit</strong>. Every particle joins the query before the call returns.
+            <strong>Last commit</strong> lists one change because the session tracks the request for
+            <code>Glow</code>. The hash identifies the plan that satisfied it. A <code>null</code> on either
+            side means the feature was absent at that point.
           </p>
+          <p>
+            Now <strong>Remove emitter</strong> and add another particle. Even with zero emitters, the new
+            particle gets a color. The Koota listener that handles new particles stays active until you commit
+            the removal.
+          </p>
+          <p>
+            Reset and remove the emitter <em>during</em> the read. With no one waiting for the palette, Stream
+            cancels the request. The next commit has nothing to remove.
+          </p>
+        </div>
+      </section>
+      <section id="architecture" aria-labelledby="where">
+        <div class="prose">
+          <h2 id="where">Where the palette comes from</h2>
+          <p>
+            The first emitter reads the palette from memory. Open the network panel and reload the page. The
+            browser fetches <code>main.mjs</code> once. Adding an emitter makes no HTTP request.
+          </p>
+          <p>
+            Switch to <strong>Add emitter</strong> to see who calls <code>read(hash)</code>. Select a box to
+            inspect the code.
+          </p>
+        </div>
+        <figure class="atlas sheet" aria-labelledby="where">
+          <div class="viewChooser">
+            <div class="caseBar" role="group" aria-label="When to inspect the palette">
+              <button id="siteLevel" aria-pressed="true" aria-controls="siteMap" disabled>Page load</button>
+              <button
+                id="appLevel"
+                aria-label="Add emitter view"
+                aria-pressed="false"
+                aria-controls="appMap"
+                disabled
+              >
+                Add emitter
+              </button>
+            </div>
+          </div>
+          <div class="atlasPaper">
+            <div
+              class="archBounds"
+              id="siteMap"
+              aria-describedby="siteText"
+              role="group"
+              aria-label="Stream website"
+            >
+              <div class="archScope">Stream website</div>
+              <div class="archLine">
+                <button id="builderNode" class="archNode" disabled>
+                  <span class="archKind">Node.js</span><b>Site build</b>
+                  <span>Compiles the plan and embeds the palette in JavaScript.</span>
+                </button>
+                <div class="archLink">
+                  <span>Publishes files</span><i aria-hidden="true"></i><small>GitHub Actions</small>
+                </div>
+                <button id="filesNode" class="archNode" disabled>
+                  <span class="archKind">GitHub Pages</span><b>Site files</b>
+                  <span>Stores the article, scripts, styles and WebAssembly.</span>
+                </button>
+                <div class="archLink reverse">
+                  <span>Fetches main.mjs</span><i aria-hidden="true"></i><small>HTTPS</small>
+                </div>
+                <button id="browserNode" class="archNode" disabled>
+                  <span class="archKind">JavaScript</span><b>Browser</b>
+                  <span>Runs the particle example and displays the query result.</span>
+                </button>
+              </div>
+            </div>
+            <div
+              class="archBounds"
+              id="appMap"
+              aria-describedby="appText"
+              role="group"
+              aria-label="Browser"
+              hidden
+            >
+              <div class="archScope">Browser</div>
+              <div class="archLine">
+                <button id="demoNode" class="archNode" disabled>
+                  <span class="archKind">JavaScript</span><b>Particle demo</b>
+                  <span>Chooses when to commit and calculates each hue.</span>
+                </button>
+                <div class="archLink">
+                  <span>Commits Glow</span><i aria-hidden="true"></i><small>Session API</small>
+                </div>
+                <button id="sessionNode" class="archNode" disabled>
+                  <span class="archKind">TypeScript</span><b>Stream session</b>
+                  <span>Tracks requests and prepares Glow with its palette.</span>
+                </button>
+                <div class="archLink">
+                  <span>Adds or removes Glow</span><i aria-hidden="true"></i><small>Koota API</small>
+                </div>
+                <button id="worldNode" class="archNode" disabled>
+                  <span class="archKind">Koota</span><b>World</b>
+                  <span>Holds the entities and updates query membership.</span>
+                </button>
+              </div>
+              <div class="toWorld"><span>Spawns emitters and queries particles</span></div>
+              <div class="readerBranch">
+                <div class="branchEdge"><span>Reads by hash</span><small>Local callback</small></div>
+                <button id="readerNode" class="archNode" disabled>
+                  <span class="archKind">JavaScript</span><b>Palette reader</b>
+                  <span>Copies two bytes from the embedded file table.</span>
+                </button>
+              </div>
+            </div>
+            <span id="siteText" hidden
+              >The build publishes to GitHub Pages. The browser fetches the bundle from GitHub Pages on page
+              load.</span
+            ><span id="appText" hidden
+              >The demo spawns emitters in the world and calls the Stream session. The session asks the
+              palette reader for bytes and updates Glow in the world.</span
+            >
+            <div class="archLegend" aria-hidden="true">
+              <span><i></i>Boundary</span><span><i></i>Selected</span><span>→ Calls</span>
+            </div>
+          </div>
+          <figcaption class="archFocus" aria-live="polite">
+            <div class="bar">
+              <b id="focusName">Browser</b
+              ><a id="focusLink" href="https://github.com/thejustinwalsh/stream/blob/main/site/particles.mjs"
+                >View source ↗</a
+              >
+            </div>
+            <p id="focusDetail">The browser reads the palette from a table in the JavaScript bundle.</p>
+          </figcaption>
+        </figure>
+      </section>
+      <section id="batch" aria-labelledby="service-title">
+        <div class="prose">
+          <h2 id="service-title">Changing rules between batches</h2>
+          <p>
+            A service can rename a log label halfway through a batch. Changing the rules at that point would
+            give the first and last records different treatment.
+          </p>
+          <p>
+            In this example, the labels and rules share a one-byte version file. Choose
+            <strong>Prepare v2</strong>, then try both commit buttons while the batch runs.
+          </p>
+        </div>
+        <div class="sheet lab service">
+          <div class="example-code">
+            <div class="bar">
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/site/batch.mjs">batch.mjs ↗</a
+              ><button id="batchReset" class="reset">↺ Reset</button>
+            </div>
+            <pre><code data-lang="ts">// Option for store.connect()
+function canActivate(type) {
+  if (type !== Rules) return true
+  return !busy
+}</code></pre>
+            <div id="policyCode">
+              <pre data-call="stage"><code data-lang="ts">await session.update(release)</code></pre>
+              <pre data-call="labels"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
+              <pre data-call="finish"><code data-lang="ts">busy = false</code></pre>
+              <pre data-call="rules"><code data-lang="ts">session.commit(DeferredUpdate)</code></pre>
+            </div>
+          </div>
+          <div class="experiment">
+            <div class="bar">
+              <span class="small" id="batchStatus">Batch in progress</span><span id="batchReads"></span>
+            </div>
+            <dl class="watch">
+              <div>
+                <dt>Labels · LiveUpdate</dt>
+                <dd id="batchLabels">–</dd>
+              </div>
+              <div>
+                <dt>Rules · DeferredUpdate</dt>
+                <dd id="batchRules">–</dd>
+              </div>
+            </dl>
+            <p id="batchNote" aria-live="polite">Both features use version 1.</p>
+            <div class="controls">
+              <button class="primary" id="stage" disabled>Prepare v2</button
+              ><button id="finish" disabled>Finish batch</button>
+              <button id="labels" disabled>Commit labels</button
+              ><button id="rules" disabled>Commit rules</button>
+            </div>
+          </div>
+        </div>
+        <div class="prose">
+          <p>
+            The log uses v2 as soon as you commit the labels. The service keeps applying v1 rules because
+            <code>canActivate(Rules)</code> returns <code>false</code> while <code>busy</code> is true.
+          </p>
+          <p>
+            Choose <strong>Finish batch</strong> and commit the rules again. The read count stays at two, one
+            read per version. The service can make that second commit from its batch completion handler.
+          </p>
+          <p>
+            The
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/batch.stream.ts"
+              >service declaration</a
+            >
+            assigns a different update policy to each feature. They can commit separately because neither
+            requires the other. A feature and its required dependencies must use the same policy. That’s why
+            <code>Palette</code> uses <code>LiveUpdate</code> to match the policy that
+            <code>On(Particle)</code> sets for <code>Glow</code>.
+          </p>
+          <details class="aside">
+            <summary>What happens if a write fails</summary>
+            <p>
+              A commit can throw partway through a series of Koota writes. Code that reads the world after the
+              exception may see a mix of old and new values.
+            </p>
+            <p>
+              The
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/activation-recovery.test.mjs"
+                >recovery test</a
+              >
+              tries to change <code>[1, 2]</code> to <code>[3, 4]</code>. A failure before the second write
+              leaves <code>[3, 2]</code>. Pause work that depends on those values until you fix the failure
+              and retry the commit.
+            </p>
+          </details>
         </div>
       </section>
 
       <section id="compiler" aria-labelledby="compiler-title">
         <div class="prose">
-          <h2 id="compiler-title">One byte changes three revisions</h2>
+          <h2 id="compiler-title">Why Glow gets a new revision</h2>
           <p>
-            Change the last hue from 210 to 211. The stars would look almost identical. The build gives
-            <code>Palette</code>, <code>Glow</code> and the whole plan new revisions.
+            <strong>Flip last bit</strong> changes the last hue from 210° to 211°. The code for
+            <code>Glow</code> stays the same. So why does Stream give it a new revision?
           </p>
           <p>
-            Flip the last bit and follow the blue lines. Select any box to inspect the exact data behind its
-            hash. Look for the one box that stays the same.
+            Select <strong>Glow key</strong>, then <strong>Glow revision</strong>. Compare what the compiler
+            hashes in each case.
           </p>
         </div>
         <div class="sheet trace">
@@ -230,20 +518,15 @@ function updateGlow() {
           </div>
         </div>
         <div class="prose">
-          <h3>From TypeScript to a Loro map</h3>
+          <h3>The palette row</h3>
           <p>
-            At build time,
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/compiler.mjs">compileGraph</a>
-            checks the constructors in
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/examples/glow.stream.ts"
-              >glow.stream.ts</a
-            >. It turns each feature into a record. The compiler calls that record a <em>row</em>.
+            At build time, <code>compileGraph</code> checks the declarations in
+            <code>glow.stream.ts</code> and converts each feature to a JSON record. The compiler calls this
+            record a <em>row</em>.
           </p>
           <p>
-            For <code>Asset</code>, the
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/index.mjs">compiler</a> hashes
-            the file bytes with SHA-256 and keeps the bytes in a separate map. Only the reference goes into
-            the row.
+            For each asset, the compiler computes the SHA-256 hash of the file and stores the bytes under that
+            hash. The row contains a reference to the file.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const hash = digest(bytes)
@@ -253,19 +536,15 @@ row.assets.push({
 })</code></pre>
           </div>
           <p>
-            Select <strong>Palette key</strong> above. You’ll find the file hash inside the row. Select
-            <strong>Glow key</strong> and look at <code>requires</code>. It contains the name
-            <code>Palette</code>. That name stays the same for every hue.
+            Look at <code>assets</code> under <strong>Palette key</strong>. A one-bit edit changes the file
+            hash in this row. Under <strong>Glow key</strong>, the only reference to the palette is its name
+            in <code>requires</code>.
           </p>
+          <p>In the saved rows, <code>nextFrame</code> means <code>LiveUpdate</code>.</p>
           <p>
-            The raw row calls <code>LiveUpdate</code> by its original wire name, <code>nextFrame</code>. A
-            call to <code>session.commit(LiveUpdate)</code> applies prepared changes, including in a service
-            without a display.
-          </p>
-          <p>
-            Stream puts the fields in a fixed order and sorts the dependencies and assets. It hashes the UTF-8
-            bytes of the resulting JSON. The feature name and that hash form a
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/catalog.mjs">Loro map key</a>.
+            Stream sorts each row’s dependencies and assets, then writes the fields in a fixed order.
+            <code>revision(row)</code> hashes the UTF-8 bytes of that JSON. Stream combines the feature name
+            and the hash to form the Loro map key.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const doc = new LoroDoc()
@@ -285,15 +564,14 @@ const snapshot = doc.export({ mode: 'snapshot' })</code></pre>
             <button id="saveSnapshot" disabled>Save snapshot</button>
           </div>
           <p>
-            Save the snapshot to open this exact map in Loro. The snapshot includes the document’s edit
-            history. Two builds can produce different snapshot bytes and still describe the same plan.
+            <strong>Save snapshot</strong> downloads the two rows and their Loro edit history. You can import
+            the file into a <code>LoroDoc</code> and read the <code>features</code> map. The palette bytes
+            stay in the separate file store.
           </p>
-          <h3>Where Glow picks up the change</h3>
+          <h3>How a dependency changes the hash</h3>
           <p>
-            Stream reads the rows back from Loro and
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/plan.mjs">builds the plan</a>.
-            It follows <code>requires</code> first, so it can calculate the revision of
-            <code>Palette</code> before <code>Glow</code>.
+            The compiler reads the rows back from Loro and builds the plan. It follows
+            <code>requires</code> to calculate the revision of <code>Palette</code> first.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const dependencies = row.requires.map(visit)
@@ -303,30 +581,27 @@ const hash = revision({
 })</code></pre>
           </div>
           <p>
-            Stream hashes the row itself again, this time with its dependency revisions. The map key stays out
-            of that calculation.
+            Stream hashes each row again, this time with the revisions of its dependencies.
+            <code>Palette</code> has an empty dependency list. <code>Glow</code> has one entry, the revision
+            of <code>Palette</code>.
           </p>
           <p>
-            Select <strong>Glow revision</strong>. The last entry in its hash input is the revision of
-            <code>Palette</code>. That one value explains why unchanged code can need a new revision. The plan
-            includes both revisions.
+            Under <strong>Glow revision</strong>, compare the value in <code>dependencies</code> with the hash
+            under <strong>Palette revision</strong>. That’s the part of the input that changed. Both feature
+            revisions contribute to the plan’s hash.
           </p>
           <p>
-            Return the slider to 210. Every hash returns to its original value. This plan depends on the
-            selected rows. Each slider position builds a fresh snapshot.
+            Return to 210°. The hashes match the originals even though the new snapshot has its own edit
+            history.
           </p>
-          <h3>What this page ships</h3>
+          <h3>How the browser gets the two bytes</h3>
           <p>
-            The
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/compile-particles.mjs"
-              >site build</a
-            >
-            embeds the plan and a lookup table in JavaScript. The table stores <code>[30, 210]</code> under
-            the file hash. The authoring snapshot stays behind.
+            The site build runs <code>compileParticles</code> in Node. It keeps the plan and a table of files,
+            leaving the Loro snapshot out of the bundle.
           </p>
           <p>
-            In Node, <code>compileParticles</code> copies the bytes into ordinary arrays so the result can
-            travel as JSON.
+            The build converts the typed array to <code>[30, 210]</code> so it can store the palette as JSON
+            under its file hash.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">export async function compileParticles() {
@@ -340,39 +615,38 @@ const hash = revision({
 }</code></pre>
           </div>
           <p>
-            The
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/build.mjs">bundler</a>
-            substitutes that result for <code>PARTICLE_RELEASE</code>. The palette occupies two bytes once the
-            reader reconstructs it. Its JavaScript representation takes more space.
+            The bundler substitutes this JSON for <code>PARTICLE_RELEASE</code>. At runtime the reader looks
+            up the file by hash and reconstructs the bytes. Stream checks their size and hash before decoding
+            them.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const { plan, objects } = PARTICLE_RELEASE
 const read = async (hash) =&gt; Uint8Array.from(objects[hash])</code></pre>
           </div>
           <p>
-            Moving the slider reuses the checked rows. Your browser rebuilds the map and plan with the
-            compiler’s own functions. <strong>Run in Koota</strong> opens a separate world with that plan. The
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/particles.mjs">reader</a> turns
-            the two numbers back into bytes, and Stream checks their size and hash before decoding them.
+            Moving the slider reuses the declarations that Node checked. The browser rebuilds the map and plan
+            with the compiler’s own functions. <strong>Run in Koota</strong> tests that plan in a separate
+            world. The 12 swatches show the hues the query returned.
           </p>
         </div>
       </section>
 
       <section id="merge" aria-labelledby="merge-title">
         <div class="prose">
-          <h2 id="merge-title">Two authors, one map</h2>
+          <h2 id="merge-title">Merging two palettes</h2>
           <p>
-            Suppose you write <code>Glow</code> while a colleague works on <code>Palette</code>. Each of you
-            exports a snapshot. Each snapshot holds half the information needed to build <code>Glow</code>.
+            A single build could store the rows in a JavaScript map. Suppose you write <code>Glow</code> while
+            a colleague works offline on <code>Palette</code>. Your snapshot names the dependency. The other
+            snapshot defines it.
           </p>
           <p>
-            One author could build the same plan with a plain map. Loro lets the two authors keep independent
-            copies and merge their work later.
+            Loro’s map is a conflict-free replicated data type (CRDT). Each author can edit a local copy
+            offline. Once both copies have received the same edits, they agree on the entries, regardless of
+            delivery order.
           </p>
           <p>
-            Read each column from top to bottom. Both copies import the same snapshots in opposite orders. The
-            map shows eight digits of each key’s hash. Try <strong>Same palette</strong>, then
-            <strong>Different palettes</strong>.
+            Read each column from the top. The left copy imports A first, the right copy imports B first. Try
+            <strong>Different palettes</strong> and compare the keys after the second import.
           </p>
         </div>
         <div class="sheet mergeLab">
@@ -409,210 +683,42 @@ const read = async (hash) =&gt; Uint8Array.from(objects[hash])</code></pre>
           </div>
         </div>
         <div class="prose">
-          <h3>Two correct copies of an invalid build</h3>
+          <h3>A merged map can still fail to compile</h3>
           <p>
-            Loro implements a <strong>conflict-free replicated data type</strong> (CRDT). Authors can change
-            local copies independently. Once both copies receive the same edits, they agree on the map.
-            Replaying the same update leaves the map unchanged.
+            With <strong>Same palette</strong>, both authors write the same value under the same key. With
+            <strong>Different palettes</strong>, the final byte is 210 in A and 211 in B. Because each row’s
+            hash forms part of its key, both definitions survive.
           </p>
           <p>
-            With <strong>Same palette</strong>, both authors write the same key and value. With
-            <strong>Different palettes</strong>, the file hashes differ. Each definition gets its own key, so
-            both survive the merge.
+            <strong>Replay A</strong> imports A’s snapshot again. Loro recognizes the edits it has already
+            seen. Neither palette disappears.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const { rows } = readCatalog([a, b])
 const plan = project(rows, { roots: ['Glow'] })</code></pre>
           </div>
           <p>
-            <code>readCatalog</code> imports each snapshot into one Loro document and checks every key against
-            its row. <code>project</code> needs exactly one definition of each selected feature. It rejects
-            two versions of <code>Palette</code> even when both readers agree on every key.
+            <code>readCatalog</code> checks every key against its row. Before it selects any features,
+            <code>project</code> rejects duplicate feature IDs. That check applies even to features you didn’t
+            request.
           </p>
           <p>
-            To fix the build, choose one palette and export a fresh catalog with that definition. Reordering
-            the imports preserves the conflict.
+            To resolve the conflict, choose one of the two palette rows. Export a fresh catalog with that row
+            and the <code>Glow</code> row.
           </p>
-          <p>
-            The <a href="#peers">live tree experiment</a> uses another data model. There you can edit a
-            feature and switch it off at the same time.
-          </p>
-        </div>
-      </section>
-
-      <section id="commit" aria-labelledby="commit-title">
-        <div class="prose">
-          <h2 id="commit-title">Between the read and the write</h2>
-          <p>
-            Select <strong>Start read</strong> in a fresh copy of the same world. This time the reader waits
-            for you. Call <strong>Commit</strong> before the bytes arrive.
-          </p>
-        </div>
-        <div class="sheet lab">
-          <div class="example-code">
-            <div class="bar">
-              <span>Koota session</span><button id="resetLab" class="reset">↺ Reset</button>
-            </div>
-            <div id="activeCode">
-              <pre><code data-lang="ts">const matches = world.query(
-  Particle, Glow
-)</code></pre>
-              <pre data-line="request"><code data-lang="ts">const emitter = world.spawn(
-  Needs(Glow)
-)</code></pre>
-              <pre data-line="deliver"><code data-lang="ts">await session.ready()</code></pre>
-              <pre data-line="apply"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
-              <pre data-line="drop"><code data-lang="ts">emitter.destroy()
-await session.ready()</code></pre>
-              <pre data-line="withdraw"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
-            </div>
-            <div class="return"><small>Last commit</small><output id="lastCommit">No calls yet</output></div>
-          </div>
-          <div class="experiment">
-            <div class="bar">
-              <span class="small" id="labPhase">World state</span><span id="calls"></span>
-            </div>
-            <div
-              class="sample"
-              id="membership"
-              role="group"
-              aria-label="Select a particle to read its traits"
-            ></div>
-            <output id="sampleValue"></output>
-            <dl class="watch">
-              <div>
-                <dt>Palette bytes</dt>
-                <dd id="labBytes">–</dd>
-              </div>
-              <div>
-                <dt>Emitters</dt>
-                <dd id="labNeeds">–</dd>
-              </div>
-              <div>
-                <dt><code>matches.length</code></dt>
-                <dd id="labCount">–</dd>
-              </div>
-            </dl>
-            <p id="labNote" aria-live="polite">The query exists before the first request.</p>
-            <div class="controls">
-              <button class="primary" id="stepLab" disabled>Start read</button>
-              <button id="commitLab" disabled>Commit</button>
-              <button id="spawnLab" disabled>Add particle</button>
-            </div>
-          </div>
-        </div>
-        <div class="prose">
-          <p>
-            Select <strong>Finish read</strong>. Check <code>matches.length</code>. It’s still zero.
-            <code>await session.ready()</code> waits for preparation. Your call to
-            <code>session.commit(LiveUpdate)</code> writes the traits into Koota. The query changes before
-            that call returns. Select a circle to read the particle’s age and hue.
-          </p>
-          <p>
-            An empty list, <code>[]</code>, means the call applied no changes. You get the same result if you
-            commit too early or commit twice in a row.
-          </p>
-        </div>
-      </section>
-      <section id="batch" aria-labelledby="service-title">
-        <div class="prose">
-          <h2 id="service-title">A rule change during a batch</h2>
-          <p>
-            A service processes records in batches. It can change the labels in its log at any time. It must
-            use the same rules for every record in a batch.
-          </p>
-          <p>
-            Select <strong>Prepare v2</strong> while the batch runs. A single read supplies both features with
-            the same version byte. Each has its own policy for when the change takes effect.
-          </p>
-        </div>
-        <div class="sheet lab service">
-          <div class="example-code">
-            <div class="bar">
-              <a href="https://github.com/thejustinwalsh/stream/blob/main/site/batch.mjs">batch.mjs ↗</a
-              ><button id="batchReset" class="reset">↺ Reset</button>
-            </div>
-            <pre><code data-lang="ts">// Option for store.connect()
-function canActivate(type) {
-  if (type !== Rules) return true
-  return !busy
-}</code></pre>
-            <div id="policyCode">
-              <pre data-call="stage"><code data-lang="ts">await session.update(release)</code></pre>
-              <pre data-call="labels"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
-              <pre data-call="finish"><code data-lang="ts">busy = false</code></pre>
-              <pre data-call="rules"><code data-lang="ts">session.commit(DeferredUpdate)</code></pre>
-            </div>
-          </div>
-          <div class="experiment">
-            <div class="bar">
-              <span class="small" id="batchStatus">Batch in progress</span><span id="batchReads"></span>
-            </div>
-            <dl class="watch">
-              <div>
-                <dt>Labels · LiveUpdate</dt>
-                <dd id="batchLabels">–</dd>
-              </div>
-              <div>
-                <dt>Rules · DeferredUpdate</dt>
-                <dd id="batchRules">–</dd>
-              </div>
-            </dl>
-            <p id="batchNote" aria-live="polite">Both features use version 1.</p>
-            <div class="controls">
-              <button class="primary" id="stage" disabled>Prepare v2</button
-              ><button id="finish" disabled>Finish batch</button>
-              <button id="labels" disabled>Commit labels</button
-              ><button id="rules" disabled>Commit rules</button>
-            </div>
-          </div>
-        </div>
-        <div class="prose">
-          <p>
-            Commit the labels first. Now commit the rules. The labels change immediately. A call to commit the
-            rules while <code>busy</code> is true returns an empty list. The <code>canActivate</code> check
-            keeps the prepared rules available.
-          </p>
-          <p>
-            Finish the batch and commit the rules again. The read count stays the same. The handler can do
-            this once when the batch ends. Nothing needs to poll the loader.
-          </p>
-          <p>
-            Plain features default to <code>DeferredUpdate</code>. In the particle example,
-            <code>On</code> selects <code>LiveUpdate</code>. Its required palette has to use that policy too.
-            The compiler rejects a required dependency across groups. See the
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/batch.stream.ts"
-              >service declaration</a
-            >.
-          </p>
-          <details class="aside">
-            <summary>If a Koota listener throws during a commit</summary>
-            <p>
-              A listener can throw after the first write. Other code may then see a mix of old and new values.
-              Stop the affected work. Fix the listener and retry the same commit before you resume.
-            </p>
-            <p>
-              The
-              <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/activation-recovery.test.mjs"
-                >recovery test</a
-              >
-              starts with two values, 1 and 2. A failure on the second write can leave 3 and 2. A successful
-              retry reports both changes.
-            </p>
-          </details>
         </div>
       </section>
 
       <section id="delivery" aria-labelledby="second">
         <div class="prose">
-          <h2 id="second">Updating two assets together</h2>
+          <h2 id="second">Keeping two files in sync</h2>
           <p>
-            The print below uses a palette and a pattern. If you apply the palette first, someone can see a
-            mix of two revisions. Here the app asks Stream for a single result, the complete print.
+            A print uses a palette and a pattern. If you switch them separately, readers can see a combination
+            the artist never made.
           </p>
           <p>
-            Select <strong>Prepare update</strong>. The graph shows the new revision. The demo holds back the
-            pattern so you can compare the graph with the print.
+            Choose <strong>Prepare update</strong>. The graph now describes print B. The picture still shows A
+            because B’s pattern hasn’t arrived.
           </p>
         </div>
         <div class="sheet second">
@@ -649,16 +755,15 @@ function canActivate(type) {
             <ol id="log" aria-label="Last five changes, newest first"></ol>
           </div>
           <div>
-            <h3>One bit changed</h3>
+            <h3>A failed hash check</h3>
             <p>
-              <strong>Corrupt pattern</strong> flips one bit in a copy of the file. The size still matches.
-              The hash changes, so Stream rejects the pattern.
+              <strong>Corrupt pattern</strong> flips one bit in a copy of the file. The size still matches,
+              but Stream rejects the copy because its SHA-256 hash differs from the hash in the tree.
             </p>
             <p>
-              Open <strong>Show graph data</strong>. Under <code>blocked</code>, the pattern lists
+              Under <strong>Show graph data</strong>, look for <code>blocked</code>. The pattern lists
               <code>delivery</code>. The print lists <code>dependency</code> because it needs that pattern.
-              Select <strong>Try commit</strong> to check what Stream returns. Retry reads a clean copy of the
-              same revision.
+              Try to commit before retrying with the original bytes.
             </p>
           </div>
         </div>
@@ -668,17 +773,17 @@ function canActivate(type) {
             <button id="close">Close ×</button>
           </div>
           <p>
-            <code>graph</code> describes the latest edit. <code>blocked</code> lists what Stream cannot
-            prepare. <code>failures</code> records the checks that failed.
+            <code>graph</code> describes the proposed print. <code>blocked</code> lists the features Stream
+            couldn’t prepare. <code>failures</code> records the errors it encountered.
           </p>
           <pre id="snapshot" tabindex="0"></pre>
         </dialog>
         <div class="prose">
-          <h3>Reading a complete revision</h3>
+          <h3>Committing a print</h3>
           <p>
-            The compiler fixed the particle dependencies at build time. This example uses a Loro tree that the
-            app can edit at runtime. The tree records which assets the print needs. The app keeps the bytes in
-            a separate store.
+            The particle example uses a plan that Node builds ahead of time. The artist can change the print’s
+            dependencies while this page is open, so the print uses a Loro tree. The tree stores references to
+            files. The app keeps the bytes in a separate store.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const selection = view({
@@ -694,29 +799,25 @@ const applied = connection.commit()
 const after = live.read().print</code></pre>
           </div>
           <p>
-            <code>view({ print: 'print' })</code> makes the print mandatory. If the pattern fails its check,
-            <code>commit()</code> returns <code>false</code>. Both reads return the old print. If the new
-            print is ready, the second read returns the new print.
+            <code>request</code> installs the first print. Later edits use <code>prepare</code> and
+            <code>commit</code>. The call to <code>commit()</code> returns a boolean for the whole print. If
+            the pattern fails its check, the call returns <code>false</code> and both reads give you A.
           </p>
           <p>
-            The graph may change again while you wait. Select <strong>Skip B</strong> while B is pending. The
-            demo prepares C with a new palette and the pattern from A. A late result for B cannot replace C.
+            Reset the example and prepare B again. While the pattern is on hold, choose
+            <strong>Skip B</strong>. Print C pairs a third palette with A’s cached pattern. You can commit C
+            without waiting for B.
           </p>
           <details class="aside">
-            <summary>How Stream detects a stale result</summary>
+            <summary>Why a late result can’t overwrite a newer request</summary>
             <p>
-              The
-              <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/connection.mjs"
-                >tree connection</a
-              >
-              records the Loro version at the start of preparation. At commit it checks that the request is
-              still current and that the version still matches.
+              The connection records the Loro version when preparation starts. At commit time, it checks that
+              the request is still current and that the version still matches.
             </p>
             <p>
-              It also checks the clock. If a scheduled change took effect in the meantime, the app must
-              prepare the selection again. The
-              <a href="https://github.com/thejustinwalsh/stream/blob/main/site/runtime.mjs">print demo</a>
-              uses manual edits so you can control the timing.
+              It also checks the time. A scheduled change can invalidate the selection even if nobody edits
+              the tree. In that case the app must prepare the selection again. The print demo uses manual
+              edits.
             </p>
           </details>
         </div>
@@ -724,14 +825,15 @@ const after = live.read().print</code></pre>
 
       <section id="replicas" aria-labelledby="copies-title">
         <div class="prose">
-          <h2 id="copies-title">The cost of one edit</h2>
+          <h2 id="copies-title">When a delta costs more than a snapshot</h2>
           <p>
-            Select <strong>Change palette</strong>. Both clients start with the same print. The first asks
-            Loro for a delta, the edits since its last sync. The other asks for a full snapshot of the tree.
+            Both clients start with the same print. Choose <strong>Change palette</strong> once. Client 1 asks
+            for a <em>delta</em>, the edits since its last sync. Client 2 asks for a snapshot of the whole
+            tree.
           </p>
           <p>
-            Each client keeps its own file cache. Blue measures the graph bytes. Orange measures the bytes for
-            files missing from that cache.
+            The blue bars measure the encoded tree data. Orange measures the files each client still needs.
+            Both clients keep a cache, even when they replace the whole tree.
           </p>
         </div>
         <div class="transfer sheet">
@@ -757,20 +859,52 @@ const after = live.read().print</code></pre>
         </div>
         <div class="prose">
           <p>
-            Sync both clients. Compare the revision beside each client with the author’s revision. Both
-            clients now agree on the print.
+            Try several palette edits before syncing. Each edit adds to the history that Client 1 needs. A
+            snapshot can encode that history more compactly.
           </p>
-          <h3>Change the graph without sending a file</h3>
+          <h3>Comparing 16 edits</h3>
+          <p>
+            Find the first edit where the delta costs more. In this separate run both clients keep the
+            original cobalt print while the author cycles through coral, orchid and cobalt.
+          </p>
+          <div class="deltaCompare">
+            <div class="bar">
+              <label for="deltaEdits">Palette edits since sync</label>
+              <strong id="deltaCount"></strong>
+            </div>
+            <div class="deltaKey">
+              <span>Delta <b id="deltaSize"></b></span>
+              <span>Snapshot <b id="fullSize"></b></span>
+            </div>
+            <svg aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none">
+              <polyline id="deltaLine" />
+              <polyline id="fullLine" />
+              <line id="deltaCursor" y1="0" y2="100" />
+            </svg>
+            <input type="range" id="deltaEdits" min="1" max="16" value="1" disabled />
+            <output id="deltaResult" for="deltaEdits"></output>
+          </div>
+          <p>
+            Compare three edits with nine. Both end on cobalt. The clients already have that file, but the
+            delta still includes every edit since the last sync.
+          </p>
+          <h3>Restoring a cached pattern</h3>
           <ol class="steps">
-            <li>Remove the pattern. The author removes its node and the link from the print.</li>
-            <li>Sync both clients. Each client keeps its copy of the old pattern.</li>
             <li>
-              Restore the pattern. Both clients recognize its hash. The next sync needs zero file bytes.
+              Reset the example, then choose <strong>Remove pattern</strong>. The print now needs only a
+              palette.
+            </li>
+            <li>
+              Choose <strong>Sync both clients</strong>. Each client keeps the old pattern in its cache.
+            </li>
+            <li>
+              Restore the pattern. Both clients recognize the file hash, so the next sync only transfers graph
+              data.
             </li>
           </ol>
           <p>
-            Edits to the graph still cost bytes. You can even remove and restore the pattern before a sync.
-            The graph can end up with the same revision while Loro has new edits to send.
+            Now remove and restore the pattern before you sync. The print has the same revision as before.
+            Both edits still count toward the next delta.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const since = delta.tree.version()
@@ -780,34 +914,26 @@ const snapshot = author.tree
   .snapshot()</code></pre>
           </div>
           <p>
-            These counts come from the
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/replicas.mjs"
-              >encoded Loro data and the missing files</a
-            >
-            in your browser. They exclude the client’s version request and network overhead. A long series of
-            edits can cost more than a snapshot.
-          </p>
-          <p>
-            The two numbers measure separate decisions. Loro uses the client’s version to find missing edits.
-            The client uses content hashes to find missing files. Even a client that needs a full snapshot can
-            keep its cached files.
+            The chart counts the Loro update and any files missing from the cache. It excludes the request
+            that carries the client’s version and any network overhead.
           </p>
         </div>
       </section>
       <section id="peers" aria-labelledby="peers-title">
         <div class="prose">
-          <h2 id="peers-title">Two edits while offline</h2>
+          <h2 id="peers-title">Two edits to the same palette</h2>
           <p>
-            Start with the same two hues, 30 and 210. This time, both authors share a snapshot of a
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/tree.mjs">Loro tree</a>. We
-            built it separately from the <a href="#compiler">compiler’s map</a>.
+            Start again with the hues from the lake, 30° and 210°. The compiler’s map gave each palette
+            definition its own key. In this tree, Loro keeps the definition and its availability in separate
+            fields on one node.
           </p>
           <p>
-            A changes the last hue to 135. B switches the palette off. Neither author has seen the other edit.
+            Two authors start from the same snapshot and go offline. A changes the last hue to 135°. B turns
+            the palette off.
           </p>
           <p>
-            Send <strong>B to A</strong> first. Both copies now block Glow. Check their file hashes before you
-            send the second edit.
+            Choose <strong>Send B to A</strong> first. Both copies block Glow. Do they agree on which palette
+            to use when it comes back? Compare the hashes, then send A’s edit.
           </p>
         </div>
         <div class="sheet peersLab">
@@ -854,10 +980,10 @@ const snapshot = author.tree
           </div>
         </div>
         <div class="prose">
-          <h3>Inside the edits</h3>
+          <h3>Edit history</h3>
           <p>
-            This table reads the operations from the authors’ outgoing packets, including unsent edits. Each
-            label pairs the writer with an operation number, starting at one.
+            The table includes unsent edits. The label <code>A·1</code> means A’s first operation. The
+            <strong>Follows</strong> column lists its immediate predecessors.
           </p>
           <table class="opHistory">
             <thead>
@@ -872,12 +998,13 @@ const snapshot = author.tree
           </table>
           <p id="opNote"></p>
           <p>
-            <code>A·1</code> and <code>B·1</code> both follow the last operation in the original snapshot.
-            Neither follows the other. That makes the edits concurrent, even if one arrived much later.
+            Both edits follow <code>Base·6</code>, the last operation in the original snapshot. They’re
+            concurrent because neither author had seen the other’s edit. Delivery order can’t change that.
           </p>
-          <h3>Two fields on one node</h3>
+          <h3>Why both edits survive</h3>
           <p>
-            Each node has a position in the tree. The node holds two values that can change independently.
+            Loro stores each field on a tree node independently. Here’s what the application writes when it
+            creates the palette node.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const data = node.data
@@ -885,24 +1012,22 @@ data.set('definition', definition)
 data.set('available', available)</code></pre>
           </div>
           <p>
-            A’s edit replaces <code>definition</code>, a JSON string containing the asset reference. B’s edit
-            writes <code>available</code>. After both edits arrive, the new hash survives and the switch stays
-            off.
+            A replaces <code>definition</code>, a JSON string that includes the new file hash. B changes
+            <code>available</code>. The merged palette keeps the new hash and stays off.
           </p>
           <p>
-            If two authors replace <code>definition</code> concurrently, Loro picks one value for that field.
-            The entire definition travels together. The <a href="#merge">compiler map</a> deliberately keeps
-            competing revisions under separate keys.
+            If both authors replace <code>definition</code> concurrently, Loro selects one complete value for
+            that field. The compiler map keeps both definitions so the compiler can report the conflict.
           </p>
-          <h3>How much of the edit travels</h3>
+          <h3>Version counters</h3>
           <p>
-            A version vector records how many operations a copy has seen from each peer. The three counters
-            identify the original build, A and B. The first six operations created two nodes and wrote two
-            fields on each.
+            Each copy keeps a <em>version vector</em> that counts the operations it has seen from each writer.
+            Creating two nodes and writing two fields on each took six operations. After both edits arrive,
+            the counters read <code>Base 6, A 1, B 1</code>.
           </p>
           <p>
-            Watch B’s counter on both sides when you enable the palette. B writes one more operation and sends
-            everything since the last shared version.
+            Choose <strong>Enable and sync</strong>. B takes the shared version as a starting point, switches
+            the palette on and sends just the new operation to A.
           </p>
           <div class="codebox standalone">
             <pre><code data-lang="ts">const from = b.version()
@@ -911,20 +1036,14 @@ const update = b.delta(from)
 a.receive(update, 'update')</code></pre>
           </div>
           <p>
-            Choose <strong>Enable and sync</strong>. B sends that update to A. Both copies now consider Glow
-            eligible because the palette is available. B still lacks the file.
+            Both copies now show <code>B 2</code>. Try <strong>Replay edits</strong>. Loro recognizes B’s
+            earlier instruction to switch the palette off, so it doesn’t apply that instruction again.
           </p>
+          <p>Both copies run in this tab. The byte counts measure the encoded updates in memory.</p>
           <p>
-            <strong>Fetch file on B</strong> copies the two bytes from A’s store. The tree stays unchanged.
-            The
-            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/peer-demo.mjs">two authors</a>
-            run in this tab. The byte labels show encoded data in memory, before any network overhead. The
-            version vectors count operations.
-          </p>
-          <p>
-            In a running application, those checks happen in sequence. Loro merges incoming edits. Stream
-            checks dependencies. The reader gets the files. Your code chooses
-            <a href="#commit">when to commit</a>.
+            B still shows <strong>Missing</strong> beside <strong>Local bytes</strong>. Choose
+            <strong>Fetch file on B</strong>. The bytes <code>1e 87</code> are 30 and 135 in hexadecimal. Both
+            version vectors stay the same because fetching a file adds no edits.
           </p>
         </div>
       </section>

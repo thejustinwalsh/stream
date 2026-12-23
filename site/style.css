@@ -2045,3 +2045,453 @@ pre code {
 #traceInput .tok-property {
   white-space: nowrap;
 }
+
+/* The C4 views share a boundary. The browser view expands one container. */
+.atlas {
+  display: block;
+  margin: 0 auto;
+}
+.viewChooser,
+.archFocus,
+.atlasPaper {
+  padding: 20px clamp(16px, 3vw, 32px);
+}
+.viewChooser,
+.archLegend,
+.archLegend span {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.viewChooser {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.viewChooser .caseBar {
+  display: flex;
+}
+.atlasPaper {
+  background:
+    radial-gradient(#cdd4df 0.75px, transparent 1px) 0 0 / 11px 11px,
+    #f1f4fa;
+  border-block: 1px solid var(--line);
+  padding-bottom: 13px;
+}
+.archBounds {
+  position: relative;
+  border: 1.5px dashed #818fa9;
+  border-radius: 12px;
+  padding: 32px 20px 24px;
+}
+.archScope {
+  position: absolute;
+  top: -0.7em;
+  left: 14px;
+  background: #f1f4fa;
+  padding: 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #414e6b;
+}
+.archLine {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1.6fr 1fr 1.6fr;
+  align-items: stretch;
+  gap: 8px;
+}
+.archNode {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  justify-content: center;
+  text-align: left;
+  padding: 16px;
+  background: var(--paper);
+  border-color: #8894ae;
+  border-radius: 10px;
+  min-width: 0;
+}
+.archNode .archKind {
+  font: 600 clamp(10px, 1vw, 12px)/1.35 var(--mono);
+  color: #485579;
+}
+.archNode b {
+  font-size: clamp(18px, 1.8vw, 24px);
+  letter-spacing: -0.045em;
+}
+.archNode span:last-child {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.4;
+}
+.archNode[aria-pressed='true'],
+.archNode[aria-pressed='true']:enabled:hover {
+  background: var(--blue);
+  color: white;
+  border-color: #1b3be6;
+}
+.archNode[aria-pressed='true'] .archKind {
+  color: #dbf2ff;
+}
+.archLink,
+.branchEdge,
+.toWorld {
+  color: #1d315a;
+  font-size: 14px;
+  text-align: center;
+  font-weight: 600;
+  line-height: 1.35;
+}
+.archLink {
+  display: grid;
+  grid-template-rows: 1fr 2px 1fr;
+  gap: 8px;
+}
+.archLink span {
+  align-self: end;
+}
+.archLink small,
+.branchEdge small {
+  font-weight: 400;
+  font-size: 13px;
+}
+.archLink i {
+  position: relative;
+  background: currentColor;
+}
+.archLink i:after,
+.toWorld:after,
+.branchEdge:after {
+  content: '';
+  position: absolute;
+  border: solid currentColor;
+  border-width: 2px 2px 0 0;
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  top: -4px;
+  right: 1px;
+}
+.archLink.reverse i:after {
+  transform: rotate(225deg);
+  left: 1px;
+}
+.archLegend {
+  justify-content: center;
+  gap: clamp(9px, 2.5vw, 28px);
+  font-size: 13px;
+  color: #36435d;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.archLegend span {
+  gap: 5px;
+}
+.archLegend i {
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  border: 1px dashed #4f617e;
+  border-radius: 2px;
+}
+.archLegend span:nth-child(2) i {
+  background: var(--blue);
+  border: 0;
+}
+.archFocus p {
+  margin-top: 6px;
+  min-height: 3.14em;
+  font-size: 16px;
+}
+.archFocus a {
+  font: 13px var(--mono);
+}
+#appMap {
+  display: flex;
+  flex-direction: column;
+}
+#appMap .readerBranch {
+  order: -1;
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+}
+.branchEdge {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 24px;
+  position: relative;
+  height: 54px;
+}
+.branchEdge:before {
+  content: '';
+  width: 2px;
+  background: currentColor;
+  position: absolute;
+  inset: 5px auto 5px 50%;
+}
+.branchEdge:after {
+  transform: rotate(-45deg);
+  left: calc(50% - 4px);
+  top: 6px;
+}
+.branchEdge > * {
+  white-space: nowrap;
+}
+.readerBranch .archNode {
+  width: 34%;
+  text-align: center;
+  padding: 12px;
+}
+.toWorld {
+  position: relative;
+  margin: 5px 11.5% 12px;
+  border: 2px solid;
+  border-top: 0;
+  height: 40px;
+  border-radius: 0 0 9px 9px;
+}
+.toWorld span {
+  position: relative;
+  top: 28px;
+  padding: 0 8px;
+  background: #f1f4fa;
+}
+.toWorld:after {
+  right: -6px;
+  top: 2px;
+  transform: rotate(-45deg);
+}
+@media (max-width: 935px) {
+  .archLine {
+    grid-template-columns: 1fr;
+    gap: 5px;
+  }
+  .archBounds {
+    padding: 18px 12px 12px;
+  }
+  .archNode,
+  .readerBranch .archNode {
+    padding: 10px;
+    text-align: center;
+    display: block;
+    width: 100%;
+  }
+  .archNode b,
+  .archNode span {
+    display: block;
+  }
+  .archNode b {
+    font-size: 17px;
+    margin-block: 3px;
+  }
+  .archNode .archKind {
+    font-size: 11px;
+  }
+  .archNode span:last-child {
+    font-size: 13px;
+  }
+  .archLink {
+    grid-template-columns: 1fr 2px 1fr;
+    grid-template-rows: auto;
+    align-items: center;
+    min-height: 42px;
+    font-size: 13px;
+  }
+  .archLink span {
+    text-align: right;
+    align-self: center;
+  }
+  .archLink small {
+    text-align: left;
+  }
+  .archLink i {
+    height: 100%;
+  }
+  .archLink i:after,
+  .archLink.reverse i:after {
+    top: auto;
+    bottom: 2px;
+    right: -4px;
+    left: auto;
+    transform: rotate(135deg);
+  }
+  .archLink.reverse i:after {
+    top: 2px;
+    transform: rotate(-45deg);
+  }
+  .toWorld {
+    border: 0;
+    height: auto;
+    margin: 10px 0;
+    order: 2;
+  }
+  .toWorld span {
+    top: 0;
+    padding: 0;
+    font-size: 13px;
+  }
+  .toWorld:after,
+  .branchEdge:before,
+  .branchEdge:after {
+    display: none;
+  }
+  .toWorld:before {
+    display: block;
+    content: 'Particle demo → World';
+    font-weight: 400;
+    font-size: 12px;
+  }
+  #appMap .readerBranch {
+    order: 1;
+    flex-direction: column;
+  }
+  .branchEdge {
+    display: block;
+    height: auto;
+    font-size: 13px;
+    padding: 12px 0;
+  }
+  .branchEdge:before {
+    content: 'Stream session → Palette reader';
+    display: block;
+    position: static;
+    background: transparent;
+    width: auto;
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .branchEdge small:before {
+    content: ' · ';
+  }
+  .archLegend {
+    font-size: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .viewChooser .caseBar {
+    width: 100%;
+    gap: 6px;
+  }
+  .viewChooser .caseBar button {
+    flex: auto;
+    font-size: 13px;
+  }
+
+  .archFocus a {
+    font-size: 11px;
+  }
+  .archFocus p {
+    font-size: 14px;
+    min-height: 6.25em;
+  }
+  .archLegend {
+    font-size: 11px;
+  }
+  .archLegend i {
+    width: 12px;
+  }
+  .archScope {
+    font-size: 12px;
+  }
+}
+.deltaCompare {
+  margin: 20px 0;
+  padding: clamp(16px, 3vw, 24px);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+.deltaCompare label {
+  font-weight: 600;
+}
+#deltaCount {
+  color: var(--blue);
+  font: 600 15px var(--mono);
+}
+.deltaKey {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  margin: 16px 0;
+  font-size: 14px;
+}
+.deltaKey b {
+  display: inline-block;
+  min-width: 7ch;
+  font: 600 13px var(--mono);
+}
+.deltaKey span::before {
+  content: '';
+  display: inline-block;
+  width: 20px;
+  margin-right: 6px;
+  vertical-align: middle;
+  border-top: 3px solid var(--blue);
+}
+.deltaKey span + span::before {
+  border-top: 3px dashed var(--ink);
+}
+.deltaCompare svg {
+  display: block;
+  margin: 0 8px;
+  width: calc(100% - 16px);
+  height: 110px;
+  overflow: visible;
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 3;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 100% 50%;
+}
+.deltaCompare svg > * {
+  vector-effect: non-scaling-stroke;
+}
+#fullLine {
+  stroke: var(--ink);
+  stroke-dasharray: 6 4;
+}
+#deltaCursor {
+  stroke: #ce4e0b;
+  stroke-width: 2;
+}
+#deltaEdits {
+  display: block;
+  width: 100%;
+  margin: 0;
+  height: 42px;
+  cursor: pointer;
+  accent-color: var(--blue);
+}
+#deltaResult {
+  display: block;
+  min-height: 3em;
+  font-family: inherit;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 850px) and (min-width: 681px) {
+  .links {
+    font-size: 12px;
+    gap: 9px;
+  }
+  .links .source {
+    padding-left: 8px;
+  }
+}
+@media (max-width: 500px) {
+  .links {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 4px 6px;
+  }
+  .links a:nth-child(n):not(.source) {
+    text-align: center;
+    width: auto;
+    min-width: 0;
+  }
+}

@@ -1,3 +1,5 @@
+import { showArchitecture } from './architecture.mjs'
+import { showDeltaCompare } from './delta-compare.mjs'
 import { showCompiler } from './inside.mjs'
 import { createParticles } from './particles.mjs'
 import { showSession, showReplicas, showBatch } from './labs.mjs'
@@ -80,16 +82,15 @@ async function showWorld() {
         note = 'Stream removed Glow from all ' + count + ' particles. The particles stayed in the world.'
       } else if (!emitters) {
         note =
-          'All ' + count + ' particles start without Glow. The query counts only the particles that have it.'
+          'Each star is a Koota entity with a Particle trait. Add an emitter to request Glow for all ' +
+          count +
+          '.'
       } else if (action === 'spawn') {
-        note =
-          'The new particle got Glow as soon as it joined the world. The query now finds ' +
-          glowing +
-          ' particles.'
+        note = 'The listener gave the new particle Glow. The query now finds ' + glowing + ' particles.'
       } else if (action === 'remove') {
-        note = 'One emitter still needs Glow. Remove the last emitter to see which traits Stream removes.'
+        note = 'One request remains. Remove the last emitter to see what stays in the world.'
       } else if (emitters === 2) {
-        note = 'Both emitters use the same palette. Each particle has one Glow trait. Remove one emitter.'
+        note = 'Two emitters now request Glow. Each particle still has one copy of the trait.'
       } else {
         note =
           'Stream added Glow to all ' +
@@ -270,7 +271,7 @@ async function showDelivery() {
               ? 'Print ' +
                 current +
                 ' now uses the new inputs. Select Palette only to check whether Stream reads the pattern again.'
-              : 'Select Palette or Pattern to see its size and the first eight digits of its hash.'
+              : 'Select Palette or Pattern to inspect the file size and hash prefix.'
           description = 'Print ' + current + ' uses ' + live.palette + ' and ' + live.pattern + '.'
           break
         case 'waiting':
@@ -301,7 +302,7 @@ async function showDelivery() {
                 current +
                 '.'
               : reused
-                ? 'The pattern has the same hash. Stream reused its bytes.'
+                ? 'The hash matches the cached pattern, so Stream reused it.'
                 : 'Both files passed the hash check.'
           write('advance', 'Commit ' + letter)
           message = reason + ' Commit ' + letter + ' to replace print ' + current + '.'
@@ -334,6 +335,8 @@ Promise.all([
   showDelivery(),
   showSession(bind),
   showReplicas(bind),
+  showArchitecture(),
+  showDeltaCompare(),
   showBatch(bind),
   showCompiler(bind),
 ]).catch(showError)
