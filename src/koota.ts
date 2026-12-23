@@ -1,7 +1,13 @@
 import { errorObserver } from './failures.js'
 import { trait, type Entity, type TagTrait, type Trait, type TraitRecord, type World } from 'koota'
 import { loader, type Inputs, type Release as LoaderRelease, type Tuning } from '../spike/loader.mjs'
-import { declarations } from './declarations.js'
+import {
+  declarations,
+  DeferredUpdate,
+  LiveUpdate,
+  updateBoundary,
+  type UpdatePolicy,
+} from './declarations.js'
 import { bindTraits, type StreamIdentity, type StreamMembers } from './trait-bindings.js'
 import type { AssetPool } from './asset-pool.js'
 import { assetStage, type Prepared } from './asset-stage.js'
@@ -12,8 +18,10 @@ export * from 'koota'
 export {
   Alongside,
   Asset,
+  DeferredUpdate,
   Effect,
   Impulse,
+  LiveUpdate,
   NextFrame,
   On,
   Requires,
@@ -21,7 +29,7 @@ export {
   System,
   Window,
 } from './declarations.js'
-export type { Declaration, Directive } from './declarations.js'
+export type { Declaration, Directive, UpdatePolicy } from './declarations.js'
 export { openRelease } from '../spike/http.mjs'
 export type Release = LoaderRelease
 export type Plan = Release['plan']
@@ -320,13 +328,20 @@ export function defineStream<
         void closing.catch(report)
       }),
     )
+    function commit(policy: UpdatePolicy) {
+      return content[updateBoundary(policy)]()
+    }
     return {
       ready: () => pending,
       update: (next: Release) => begin(() => content.update(next)),
       sync: () => begin(content.sync),
       settled: content.settled,
-      nextFrame: content.nextFrame,
-      nextHeat: content.nextHeat,
+      /** Publish ready changes and withdrawals for this policy only. */
+      commit,
+      /** @deprecated Use commit(LiveUpdate). */
+      nextFrame: () => commit(LiveUpdate),
+      /** @deprecated Use commit(DeferredUpdate). */
+      nextHeat: () => commit(DeferredUpdate),
       stats: content.stats,
       dispose,
     }

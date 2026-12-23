@@ -1,6 +1,6 @@
 # Stream
 
-**Stream loads features for a running [Koota](https://github.com/pmndrs/koota) world.** Spawn an entity with `Needs(Glow)` and Stream follows the dependencies, loads the palette and adds `Glow` to every particle at a frame boundary. When the last emitter disappears, Stream removes the traits it added. Your particle system keeps running.
+**Stream loads features for a running [Koota](https://github.com/pmndrs/koota) world.** Your code keeps reading the current state while Stream prepares a change. You choose when to commit it. A service can [apply new rules between batches](https://tjw.dev/stream/#batch) without a render loop.
 
 [Try it in the browser](https://tjw.dev/stream/) · [Run the example](#run-it-locally) · [Authoring](docs/authoring.md) · [API](docs/api.md)
 
@@ -9,21 +9,19 @@
 
 [![Two Koota emitters share a palette, with 12 particles matching Glow. Open the live demo.](docs/koota.jpg)](https://tjw.dev/stream/)
 
-## Who owns the glow?
+## Shared effects in Koota
 
-Two emitters share a palette. One goes away while the other is still on screen. Which emitter should load the palette? Which should turn off the glow? What happens to particles born halfway through the effect?
-
-Koota tracks which entities have which traits. Stream watches demand across the world and manages the lifetime of a feature and its dependencies. Your code decides what the effect does.
+Two emitters request `Glow` in the same Koota world. They share one palette. When one emitter disappears, the other keeps the glow active for every particle. After the last request ends, a commit removes only the `Glow` traits that Stream added.
 
 ### 1. Declare the feature with Koota traits
 
-[examples/glow.stream.ts](examples/glow.stream.ts)
+In [glow.stream.ts](examples/glow.stream.ts), `Requires(Palette)` tells Stream to load two hue values for `Glow`. `On(Particle)` tells Stream to attach `Glow` to existing particles and to any that join later.
 
 ```ts
 'use stream'
 
 import { trait } from 'koota'
-import { Asset, defineStream, NextFrame, On, Requires } from '@automata-pinata/stream'
+import { Asset, defineStream, LiveUpdate, On, Requires } from '@automata-pinata/stream'
 
 export const Particle = trait({ age: 0 }) // 0 at birth, 1 at the end of its life
 export const Glow = trait({ from: 0, to: 0, hue: 0 })
@@ -32,19 +30,20 @@ export const sparks = defineStream({ Particle, Glow, Palette })
 
 export default [
   sparks.feature(Glow, Requires(Palette), On(Particle)),
-  sparks.feature(Palette, NextFrame, Asset({ id: 'hues', source: Uint8Array.of(30, 210) })),
+  sparks.feature(Palette, LiveUpdate, Asset({ id: 'hues', source: Uint8Array.of(30, 210) })),
 ]
 ```
 
-`Requires(Palette)` tells the loader which inputs to prepare. `On(Particle)` tells it which entities to update, including particles spawned later. `On` applies at a frame boundary, so the palette declares `NextFrame` too. Here the palette is two hue values. An asset can also point to a file at build time.
+`On` selects `LiveUpdate`. Required inputs must use the same update policy, so the palette declares `LiveUpdate` too.
 
 ### 2. Connect the graph to your world
 
-[examples/emitters.ts](examples/emitters.ts) runs the compiler and application together so you can try this without a server. The compiler checks the declaration and produces a plan and a map of objects keyed by content hash. The reader supplies bytes when Stream needs them. The decoder turns verified bytes into the initial value of the Koota trait.
+[emitters.ts](examples/emitters.ts) compiles the declaration into a plan and a map of objects keyed by content hash. The reader looks up each object in memory. Stream checks the bytes before the `Glow` decoder reads them.
 
 ```ts
+import assert from 'node:assert/strict'
 import { createWorld } from 'koota'
-import { Needs } from '@automata-pinata/stream'
+import { LiveUpdate, Needs } from '@automata-pinata/stream'
 import { compileGraph } from '@automata-pinata/stream/compiler'
 import { Glow, Particle, sparks } from './glow.stream.ts'
 
@@ -59,39 +58,48 @@ const session = await sparks.connect(world, { plan, read: (hash) => blobs.get(ha
 })
 ```
 
-### 3. Let a normal Koota query drive the effect
+### 3. Commit the change and query the particles
+
+`await session.ready()` waits for preparation. The query stays empty until `session.commit(LiveUpdate)` attaches `Glow`. The second particle joins the query as soon as it spawns.
 
 ```ts
-const older = world.spawn(Particle({ age: 0.75 }))
-const emitter = world.spawn(Needs(Glow))
+try {
+  const older = world.spawn(Particle({ age: 0.75 }))
+  const first = world.spawn(Needs(Glow))
+  const second = world.spawn(Needs(Glow))
 
-await session.ready()  // Preparation has finished. No particle has Glow yet.
-session.nextFrame()    // Apply the prepared change to the world.
+  await session.ready()
+  assert.equal(glowing.length, 0)
+  session.commit(LiveUpdate)
 
-const younger = world.spawn(Particle({ age: 0.25 }))
-glowing.each((particle, glow) => {
-  glow.hue = glow.from + (glow.to - glow.from) * particle.age
-})
+  const younger = world.spawn(Particle({ age: 0.25 }))
+  glowing.each((particle, glow) => {
+    glow.hue = glow.from + (glow.to - glow.from) * particle.age
+  })
+  console.log(older.get(Glow)?.hue, younger.get(Glow)?.hue) // 165 75
 
-console.log(older.get(Glow)?.hue, younger.get(Glow)?.hue) // 165 75
+  first.destroy()
+  await session.ready()
+  session.commit(LiveUpdate)
+  assert.equal(glowing.length, 2)
 
-emitter.destroy()      // The last request for Glow is gone.
-await session.ready()
-session.nextFrame()
-console.log(glowing.length, world.query(Particle).length) // 0 2
-
-await session.dispose()
-world.destroy()
+  second.destroy()
+  await session.ready()
+  session.commit(LiveUpdate)
+  console.log(glowing.length, world.query(Particle).length) // 0 2
+} finally {
+  await session.dispose()
+  world.destroy()
+}
 ```
-
-The example waits explicitly to show each step. In a game loop, call `session.nextFrame()` at the start of a frame, then run your systems synchronously. A pending replacement can keep loading while the old effect runs. In the browser experiment, add a second emitter before destroying the first. The query still matches both particles until the last emitter goes away.
 
 ## How updates reach a running app
 
-- **Build** — Compile the graph once and publish the plan and immutable objects. In the example the objects stay in memory. In the browser, pass `await openRelease('/content/sparks/')` from the Stream package to `sparks.connect()` in place of the in-memory release. See [publishing a plan](docs/authoring.md#install-a-static-plan-in-koota).
-- **Prepare** — Call `session.update(release)` with the new release. Demand selects the required dependencies. Stream checks the bytes before passing them to the decoder. A failed download keeps the previous working binding while it remains eligible. [Exercise a failed delivery](https://tjw.dev/stream/#delivery).
-- **Activate** — The host calls `nextFrame()` or `nextHeat()` at a safe point. The host still owns rendering, simulation, error handling and release policy. A throwing Koota listener can interrupt a change. See [session behavior](docs/authoring.md#own-the-session).
-- **Edit the graph itself** — The [Loro tree API](docs/api.md) supports incremental graph changes and live selections. The Koota example above uses a compiled plan. The interactive article shows both paths separately.
+1. **Publish the plan and its objects.** In a browser, pass `await openRelease('/content/sparks/')` to `sparks.connect()` in place of the in-memory release. See [static plans](docs/authoring.md#install-a-static-plan-in-koota).
+2. **Prepare a replacement.** Call `await session.update(release)` with the new release. Stream loads the requested dependencies. If a download fails, the previous binding stays active while it remains eligible. [Try a failed delivery](https://tjw.dev/stream/#delivery).
+3. **Commit by policy.** Call `session.commit(LiveUpdate)` for changes that can apply during a task. Call `session.commit(DeferredUpdate)` between tasks for changes that must wait. Your application schedules both calls. See [session behavior](docs/authoring.md#own-the-session).
+
+For incremental edits to the graph itself, use the [Loro tree API](docs/api.md#release-trees). Each reader can request changes since its last version and fetch missing objects by hash.
 
 ## Run it locally
 
@@ -113,12 +121,12 @@ Open [localhost:4173](http://127.0.0.1:4173/) for the interactive article. For t
 
 | Goal                                                                | Start here                                                                              |
 | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Wait once and read synchronously in a render loop                   | [Scopes and live handles](docs/live.md#own-a-keyed-scope)                               |
+| Wait once and read state synchronously during a task                | [Scopes and live handles](docs/live.md#own-a-keyed-scope)                               |
 | Read part of a release, including optional fields and nested views  | [Tree selections](docs/live.md#select-a-tree-projection)                                |
-| Use React Suspense, server snapshots or a Fiber frame callback      | [React and Fiber](docs/live.md#react-and-fiber)                                         |
+| Use React Suspense, server snapshots or React Three Fiber           | [React and Fiber](docs/live.md#react-and-fiber)                                         |
 | Demand a static plan through Koota traits                           | [Koota declarations and installation](docs/authoring.md#install-a-static-plan-in-koota) |
 | Compile a checked integer rule or bundle trusted JavaScript         | [Authoring and compilation](docs/authoring.md)                                          |
-| Publish updates, decode assets, agree on a round or inspect a graph | [Public API reference](docs/api.md)                                                     |
+| Publish updates, decode assets or inspect a graph                   | [Public API reference](docs/api.md)                                                     |
 | Delay a resource change while a user is editing                     | [Low-level handoff](docs/api.md#independent-resource-slots)                             |
 
 ## Package entry points

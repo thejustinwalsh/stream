@@ -36,7 +36,7 @@ export default [
 Save this host as `show.ts` beside the declaration and run `node show.ts` with Node.js 26. This local example imports its own trusted declaration to share Koota trait identities. A separate publisher and host can share a module containing only the traits and registry.
 
 ```ts
-import { createWorld, Needs } from '@automata-pinata/stream'
+import { createWorld, DeferredUpdate, LiveUpdate, Needs } from '@automata-pinata/stream'
 import { compileGraph } from '@automata-pinata/stream/compiler'
 import { dashboard } from './chart.stream.ts'
 
@@ -62,8 +62,8 @@ try {
   const panel = world.spawn(dashboard.Panel, Needs(dashboard.Chart))
   await session.ready()
   await session.settled() // Wait for the optional accent, too.
-  session.nextHeat()
-  session.nextFrame()
+  session.commit(DeferredUpdate)
+  session.commit(LiveUpdate)
   console.log(world.get(dashboard.Chart)?.columns, world.get(panel, dashboard.Accent)?.color) // 3 teal
 } finally {
   await session.dispose()
@@ -71,27 +71,38 @@ try {
 }
 ```
 
-The host calls `nextHeat()` when it can replace the chart and layout together. It calls `nextFrame()` to apply the accent to each panel. Waiting for `settled()` makes this sample predictable. A live dashboard can display the chart as soon as it is ready.
+The chart and layout use the default policy, `DeferredUpdate`. The first commit installs the chart with its prepared layout. `Alongside` and `On` select `LiveUpdate`, so the second commit attaches the accent to each panel. This example waits for `settled()` to include the optional accent. A dashboard can commit the chart after `ready()` resolves and add the accent later.
+
+### Choose when to commit
+
+Pass the policy tag itself to `feature` and `session.commit`. For example, `dashboard.feature(dashboard.Chart)` and `dashboard.feature(dashboard.Chart, DeferredUpdate)` select the same policy. Both policies wait for the host to commit.
+
+A headless worker can call `session.commit(LiveUpdate)` between records to update progress labels. It can call `session.commit(DeferredUpdate)` between batches to keep the same validation rules throughout each batch.
+
+> **Migration.** The previous names remain aliases. Replace `NextFrame` with `LiveUpdate`, `session.nextFrame()` with `session.commit(LiveUpdate)` and `session.nextHeat()` with `session.commit(DeferredUpdate)`. Existing plans keep their format.
+
+### Declare demand and dependencies
 
 A `Needs(T)` tag on the world or an entity creates demand. Removing the last tag withdraws demand. A required group supplies its inputs to the requested resource. Request the dependency independently if you also need its own world trait. The loader counts demand separately in each connected world.
 
 | Declaration                                       | Static plan behaviour                                                                                                |
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `Requires(T)`                                     | Includes a mandatory dependency and its prerequisites. Required activation windows must intersect.                   |
+| `DeferredUpdate`                                  | Uses `session.commit(DeferredUpdate)`. This is the default for a feature without `On` or `Alongside`.                |
+| `LiveUpdate`                                      | Uses `session.commit(LiveUpdate)`. Specify at most one policy per feature.                                           |
+| `Requires(T)`                                     | Includes T and its prerequisites. Required features must share one policy and have overlapping activation windows.   |
 | `Asset({ id, source, type? })`                    | Accepts bytes or a local file URL at build time. The release stores descriptors and immutable objects.               |
 | `Window({ start?, end? })`                        | Uses UTC epoch milliseconds with an inclusive start and exclusive end. Supply at least one bound.                    |
-| `NextFrame`                                       | Uses the next frame boundary. The default is `nextHeat()`.                                                 |
-| `Alongside(T)`                                    | Loads optional presentation on a frame when T is requested. T must use the default `nextHeat` boundary.      |
-| `On(T)`                                           | Attaches to current and future matching entities. Withdraws owned traits on exit and preserves existing overrides.   |
-| `Impulse({ amount })`, `Surface({ keepPercent })` | Contribute integer values in 0–1600 and 0–100 respectively to the built-in speed rule. |
+| `Alongside(T)`                                    | Requests this optional feature with T. The feature uses `LiveUpdate` and T must use `DeferredUpdate`.                |
+| `On(T)`                                           | Uses `LiveUpdate` to attach a trait to current and future matches. Removes only owned traits on exit.                |
+| `Impulse({ amount })`, `Surface({ keepPercent })` | Use `DeferredUpdate`. The built-in rule accepts integer amounts from 0 to 1600 and percentages from 0 to 100.        |
 
 ### Own the session
 
 `await dashboard.connect(world, release, decoders?, options?)` binds one registry to a world. Each decoder receives the verified asset inputs and an abort signal. Return a trait record or a promise for one. Tag traits can omit the decoder. Use `assets.bytes(id, group?)`, `json`, `prepared` or `retainPrepared`. Pass the group name for ambiguous asset IDs. Release retained values when their last reader stops.
 
 - `ready()` returns the latest demand synchronization promise. `settled()` observes outstanding jobs. `update(release)` switches the desired plan and `sync()` reevaluates demand. Pass `auto: false` when the host schedules synchronization itself.
-- `nextFrame()` and `nextHeat()` publish at their respective boundaries and return change records. A synchronous `canActivate(type, plan, time)` can withhold a candidate. A thrown Koota listener can interrupt publication after some writes. Fix the listener and retry that boundary before retiring borrowed values. The successful retry returns the previously unreported changes.
-- `stats()` reports object usage. The budget reserves space for directly watchable assets before optional art. Shared digests count once. Allow space for a replacement while its predecessor is still borrowed. Skipped optional art reports a `plan` failure with code `budget` and `optional: true`.
+- `session.commit(policy)` applies prepared changes for that policy and returns change records. A synchronous `canActivate(type, plan, time)` can withhold a candidate. If a Koota listener throws, some writes can remain visible. Fix the listener and retry the same commit before you release borrowed values. The successful retry returns previously unreported changes.
+- `stats()` reports object usage. The budget reserves space for directly watchable assets before optional assets. Shared digests count once. Allow space for a replacement while its predecessor is still borrowed. Skipped optional requests report a `plan` failure with code `budget` and `optional: true`.
 - `await session.dispose()` withdraws owned traits and retires resources. An optional `retire(type, value)` can await host cleanup. If a listener interrupts withdrawal, correct it and retry disposal before destroying the world.
 
 For a browser, `await openRelease('/content/chart/')` reads the static head and pins one verified plan. Inspect `release.head.sequence` for the publication number. Pass the entire release to `await session.update(release)` to follow a change.
@@ -166,7 +177,7 @@ export default [world.feature(world.Sky, System((input: { frame: { time: number 
 
 The Node compiler emits one `system.esm.v1` variant per declaration. Its `data.trait` describes the output and its `code` object contains generated JavaScript. Use `compileSystems('sky.stream.ts', {target:'module'})` to obtain specs for `buildTree`. Use `stream systems sky.stream.ts --target module --out graphics` to assemble a fresh directory.
 
-The connection supplies the checked expression with `assets` (prepared JSON by asset ID), `dependencies` (outputs of declared prerequisites), and `frame`. Preparation evaluates with `frame: null`. Every branch must be a supported expression. Use literals, arrays, records, field reads, literal integer indexing, conditionals, logical and arithmetic operators and the math functions accepted by the compiler. No loops, external captures, arbitrary calls, promises or mutations are allowed. Return every field of the declared schema with the correct scalar type. This is a bounded language for trusted publishers.
+The connection supplies prepared JSON in `assets` and prerequisite outputs in `dependencies`. During preparation, `input.frame` is `null`. A call to `reader.run` supplies its second argument in that field. Every branch must be a supported expression. Use literals, arrays, records, field reads, literal integer indexing, conditionals, logical and arithmetic operators and the math functions accepted by the compiler. No loops, external captures, arbitrary calls, promises or mutations are allowed. Return every field of the declared schema with the correct scalar type. This is a bounded language for trusted publishers.
 
 ```ts
 import { connectTree, createInstances, createTraitLibrary } from '@automata-pinata/stream'
@@ -190,7 +201,7 @@ try {
 }
 ```
 
-Keep the connection and the [instance owner](instances.md) alive across updates. The example closes them at the end of a single session. For JSON assets pass an asset pool and include `'json'` in `processors`. `run` evaluates one committed module with its prepared dependencies and returns a value. It does not mutate the world or rerun the graph every frame. The initial preparation snapshot supplies placements. The host chooses the boundary at which to apply them. The browser must permit imports of generated blob modules. Releasing a plan drops references and leases. JavaScript engines control module reclamation.
+Keep the connection and the [instance owner](instances.md) alive across updates. The example closes them at the end of a single session. For JSON assets pass an asset pool and include `'json'` in `processors`. `run` evaluates one committed module with its prepared dependencies and returns a value. The world and the rest of the graph stay unchanged. The initial preparation snapshot supplies placements. The host chooses the boundary at which to apply them. The browser must permit imports of generated blob modules. Releasing a plan drops references and leases. JavaScript engines control module reclamation.
 
 ## Compile an integer effect
 
@@ -244,7 +255,7 @@ try {
 }
 ```
 
-`compileSystems(path, { target, inputs?, assetRoots? })` with the integer targets accepts one checked signed-i32 `Effect` per feature, optional `Requires`, `Asset` and `Window`, and the `nextHeat` boundary. The asset ID `code` is reserved. Arbitrary callbacks, Koota queries and automatic column binding are outside this compiler.
+`compileSystems(path, { target, inputs?, assetRoots? })` with the integer targets accepts one checked signed-i32 `Effect` per feature, optional `Requires`, `Asset` and `Window`, and the default `DeferredUpdate` policy. The asset ID `code` is reserved. Arbitrary callbacks, Koota queries and automatic column binding are outside this compiler.
 
 - `target: 'wasm'` generates `step.i32.v1` for the unnamed chain, in dependency order. Supply an `output` name on the effect to generate `step.i32.v2`. Each named output orders its steps by ascending integer `order`, defaulting to zero. Use a unique order within the output.
 - `target: 'js'` generates `esm.v1` and a separate `files` map. Only unnamed outputs are supported. The caller must publish those files before advancing the head and supply a trusted JS host. Both targets convert the three inputs to signed i32.

@@ -1,4 +1,4 @@
-import { required, trait, type Trait } from 'koota'
+import { required, trait, type TagTrait, type Trait } from 'koota'
 import { identifier as name, traitNames } from './trait-bindings.js'
 import { traitDefinition } from './trait-library.js'
 
@@ -7,7 +7,26 @@ import { traitDefinition } from './trait-library.js'
 export const Requires = trait(required<Trait>())
 export const Alongside = trait(required<Trait>())
 export const On = trait(required<Trait>())
-export const NextFrame = trait()
+
+// Koota tags have the same structural type. Only these two identities name
+// an update policy, including when a host supplies its own unrelated tags.
+declare const updatePolicy: unique symbol
+type Policy<Name extends string> = TagTrait & { readonly [updatePolicy]: Name }
+/** Apply changes when the host calls commit(LiveUpdate). */
+export const LiveUpdate = trait() as Policy<'LiveUpdate'>
+/** The default. Apply changes when the host calls commit(DeferredUpdate). */
+export const DeferredUpdate = trait() as Policy<'DeferredUpdate'>
+export type UpdatePolicy = typeof LiveUpdate | typeof DeferredUpdate
+/** @deprecated Use LiveUpdate. */
+export const NextFrame = LiveUpdate
+
+// Keep existing plans, content revisions and simulation digests stable.
+export function updateBoundary(policy: UpdatePolicy): Declaration['activate'] {
+  if (policy === LiveUpdate) return 'nextFrame'
+  if (policy === DeferredUpdate) return 'nextHeat'
+  throw TypeError('Expected LiveUpdate or DeferredUpdate')
+}
+
 export const Window = trait(required<{ start?: number; end?: number }>())
 export const Asset = trait({
   id: required<string>(),
@@ -29,7 +48,7 @@ export const Effect = trait({
 })
 
 export type Directive =
-  | typeof NextFrame
+  | UpdatePolicy
   | ReturnType<
       | typeof Requires
       | typeof Alongside
@@ -115,11 +134,11 @@ export function declarations<T extends Record<string, Trait>>(
       parts: [],
     }
     const seen = new Set<Trait>()
+    let policy: UpdatePolicy | undefined
     for (const item of items) {
-      if (item === NextFrame) {
-        if (seen.has(item)) throw Error(id + ': duplicate directive')
-        seen.add(item)
-        output.activate = 'nextFrame'
+      if (item === LiveUpdate || item === DeferredUpdate) {
+        if (policy) throw Error(id + ': duplicate update policy')
+        policy = item
         continue
       }
       if (!Array.isArray(item) || item.length !== 2) throw Error(id + ': expected a Stream trait tuple')
@@ -130,12 +149,9 @@ export function declarations<T extends Record<string, Trait>>(
       }
       if (type === Window) setWindow(output, value)
       else if (type === Requires) output.parts.push({ kind: 'requires', id: resolve(value) })
-      else if (type === Alongside) {
-        output.activate = 'nextFrame'
-        output.alongside = resolve(value)
-      } else if (type === On) {
+      else if (type === Alongside) output.alongside = resolve(value)
+      else if (type === On) {
         if (value === role) throw Error(id + ': cannot attach a trait to itself')
-        output.activate = 'nextFrame'
         output.parts.push({ kind: 'attach', to: resolve(value), trait: id })
       } else if (type === Asset) {
         fields(value, 'id', 'source', 'type')
@@ -178,6 +194,12 @@ export function declarations<T extends Record<string, Trait>>(
         output.parts.push(part)
       } else throw Error(id + ': unsupported declaration trait')
     }
+    const needsLive = seen.has(On) || seen.has(Alongside)
+    if (policy === DeferredUpdate && needsLive) throw Error(id + ': On and Alongside require LiveUpdate')
+    const effective = policy ?? (needsLive ? LiveUpdate : DeferredUpdate)
+    if (effective === LiveUpdate && output.parts.some((p) => p.kind === 'impulse' || p.kind === 'surface'))
+      throw Error(id + ': Impulse and Surface require DeferredUpdate')
+    output.activate = updateBoundary(effective)
     return output
   }
 }

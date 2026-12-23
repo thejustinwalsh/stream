@@ -5,8 +5,8 @@ import { createParticles } from './particles.mjs'
 
 const release = await compileParticles()
 
-async function open(t) {
-  const demo = await createParticles(release)
+async function open(t, options) {
+  const demo = await createParticles(release, options)
   t.after(() => demo.dispose())
   return demo
 }
@@ -72,4 +72,99 @@ test('two worlds share the graph but count their own demand', async (t) => {
   await left.removeEmitter()
   assert.equal(left.state().glowing, 0)
   assert.equal(right.state().glowing, 12)
+})
+
+test('a held read, a ready palette and a published Glow are distinct steps', async (t) => {
+  const lab = await open(t, { manual: true })
+  const particles = Array.from({ length: 12 }, (_, i) => ({ age: i / 11, hue: null }))
+  const idle = { particles, emitters: 0, glowing: 0, reads: 0, bytes: null, phase: 'idle' }
+  assert.deepEqual(lab.state(), idle)
+  assert.deepEqual(lab.commit(), [])
+
+  await lab.request()
+  const reading = { ...idle, emitters: 1, reads: 1, phase: 'reading' }
+  assert.deepEqual(lab.state(), reading)
+  assert.deepEqual(lab.commit(), [])
+  assert.deepEqual(lab.state(), reading)
+
+  lab.spawn(0.25)
+  await lab.deliver()
+  const ready = {
+    ...reading,
+    particles: [...particles, { age: 0.25, hue: null }],
+    bytes: [30, 210],
+    phase: 'ready',
+  }
+  assert.deepEqual(lab.state(), ready)
+  lab.spawn(0.75)
+  assert.deepEqual(lab.state().particles.at(-1), { age: 0.75, hue: null })
+
+  assert.deepEqual(lab.commit(), [{ key: 'Glow', from: null, to: release.plan.revision }])
+  const active = {
+    ...ready,
+    particles: [...ready.particles, { age: 0.75 }].map(({ age }) => ({ age, hue: 30 + 180 * age })),
+    glowing: 14,
+    phase: 'active',
+  }
+  assert.deepEqual(lab.state(), active)
+  assert.deepEqual(lab.commit(), [])
+  assert.deepEqual(lab.state(), active)
+})
+
+test('Glow still applies to new particles until the commit that removes it', async (t) => {
+  const lab = await open(t, { manual: true })
+  await lab.request()
+  await lab.deliver()
+  lab.commit()
+  lab.spawn(0.5)
+  const active = lab.state()
+  assert.deepEqual(active.particles.at(-1), { age: 0.5, hue: 120 })
+
+  await lab.drop()
+  assert.deepEqual(lab.state(), { ...active, emitters: 0, phase: 'withdrawing' })
+  lab.spawn(0.25)
+  const last = lab.state()
+  assert.equal(last.glowing, 14)
+  assert.deepEqual(last.particles.at(-1), { age: 0.25, hue: 75 })
+
+  assert.deepEqual(lab.commit(), [{ key: 'Glow', from: release.plan.revision, to: null }])
+  assert.deepEqual(lab.state(), {
+    particles: last.particles.map(({ age }) => ({ age, hue: null })),
+    emitters: 0,
+    glowing: 0,
+    reads: 1,
+    bytes: null,
+    phase: 'idle',
+  })
+  assert.deepEqual(lab.commit(), [])
+
+  // A request in the same turn can reuse the retiring palette.
+  await lab.request()
+  assert.equal(lab.state().phase, 'ready')
+  assert.equal(lab.state().reads, 1)
+  lab.commit()
+  assert.deepEqual(lab.state().particles, last.particles)
+})
+
+test('dropping a held request cancels it and a retry counts another read', async (t) => {
+  const lab = await open(t, { manual: true })
+  const idle = lab.state()
+  await lab.request()
+  await lab.drop()
+  assert.deepEqual(lab.commit(), [])
+  assert.deepEqual(lab.state(), { ...idle, reads: 1 })
+  await lab.request()
+  assert.equal(lab.state().reads, 2)
+  assert.equal(lab.state().phase, 'reading')
+  await lab.deliver()
+  await lab.drop()
+  assert.deepEqual(lab.commit(), [])
+  assert.deepEqual(lab.state(), { ...idle, reads: 2 })
+})
+
+test('disposing a lab releases a held read without a delivery', { timeout: 2000 }, async () => {
+  const lab = await createParticles(release, { manual: true })
+  await lab.request()
+  assert.equal(lab.state().phase, 'reading')
+  await lab.dispose()
 })

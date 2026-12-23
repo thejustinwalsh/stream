@@ -8,6 +8,7 @@ import { compileEffect } from './effect-compiler.mjs'
 import { checkedSystem } from './system-compiler.mjs'
 
 const koota = ['trait', 'required', 'f16', 'f32', 'f64', 'i8', 'i16', 'i32', 'u8', 'u16', 'u32']
+const policies = ['LiveUpdate', 'DeferredUpdate', 'NextFrame']
 const stream = [
   ...koota,
   'defineStream',
@@ -15,7 +16,7 @@ const stream = [
   'Alongside',
   'Asset',
   'On',
-  'NextFrame',
+  ...policies,
   'Window',
   'Impulse',
   'Surface',
@@ -56,7 +57,7 @@ function diagnostic(file, text) {
 function intrinsic(names, name, node, fail) {
   if (!names.includes(name))
     fail(node, 'Only graph constructors may be imported here. Move ' + name + ' to the host.')
-  if (name === 'NextFrame') return { read: (ctx) => ctx.api.NextFrame }
+  if (policies.includes(name)) return { read: (ctx) => ctx.api[name] }
   if (name === 'Asset')
     return {
       name,

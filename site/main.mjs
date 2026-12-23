@@ -1,4 +1,5 @@
 import { createParticles } from './particles.mjs'
+import { showSession, showReplicas, showBatch } from './labs.mjs'
 import { createPrint } from './runtime.mjs'
 import { night, light, illustration } from './art.mjs'
 
@@ -11,7 +12,7 @@ const plural = (n) => (n === 1 ? '1 emitter' : n + ' emitters')
 function showError(error) {
   console.error(error)
   $('error').hidden = false
-  write('error', 'The experiment stopped. Reload the page to start a fresh world.')
+  write('error', 'The example stopped. Reload the page to reset it.')
 }
 
 // A single user action can span several awaits. Let each example finish its
@@ -72,41 +73,29 @@ async function showWorld() {
       write('glow', glowing ? 'attached' : 'idle')
       write('query', glowing)
       document.querySelector('.chain').classList.toggle('on', emitters > 0)
-      if (emitters === 0 && action === 'remove') {
-        write(
-          'instructions',
-          'The last request is gone. All ' +
-            particles.length +
-            ' particles are still here. Only the Glow traits installed by Stream were removed.',
-        )
-      } else if (emitters === 0) {
-        write(
-          'instructions',
-          'Add an emitter to give the existing particles a glow. Watch what happens to the query below.',
-        )
-      } else if (action === 'remove') {
-        write(
-          'instructions',
-          'One emitter still needs Glow, so every particle stays lit. Remove the last emitter to release the effect.',
-        )
+      const count = particles.length
+      let note
+      if (!emitters && action === 'remove') {
+        note = 'Stream removed Glow from all ' + count + ' particles. The particles stayed in the world.'
+      } else if (!emitters) {
+        note =
+          'All ' + count + ' particles start without Glow. The query counts only the particles that have it.'
       } else if (action === 'spawn') {
-        write(
-          'instructions',
-          'The new particle joined the same query immediately. Stream watches for new matches while the effect is active.',
-        )
+        note =
+          'The new particle got Glow as soon as it joined the world. The query now finds ' +
+          glowing +
+          ' particles.'
+      } else if (action === 'remove') {
+        note = 'One emitter still needs Glow. Remove the last emitter to see which traits Stream removes.'
       } else if (emitters === 2) {
-        write(
-          'instructions',
-          'Two emitters share the palette. Each particle still has just one Glow trait. Remove one emitter. Will the glow disappear?',
-        )
+        note = 'Both emitters use the same palette. Each particle has one Glow trait. Remove one emitter.'
       } else {
-        write(
-          'instructions',
-          'The palette is ready. Glow now matches all ' +
-            glowing +
-            ' particles. Add a second emitter to share the effect, or spawn another particle.',
-        )
+        note =
+          'Stream added Glow to all ' +
+          glowing +
+          ' particles. Add a second emitter to share the same palette.'
       }
+      write('instructions', note)
     },
   )
 }
@@ -193,6 +182,7 @@ async function showDelivery() {
   let demo = await createPrint()
   let selected = 'print'
   let current
+  let lastEdit
   function choose(id) {
     selected = id
     renderGraph(demo.state(), selected, choose)
@@ -227,6 +217,10 @@ async function showDelivery() {
           selected = 'pattern'
         }
       },
+      attempt: () => {
+        const changed = demo.commit()
+        if (changed) throw Error('Stream applied a blocked selection')
+      },
       replace: async () => {
         const { candidate, live } = demo.state()
         const palette = Object.keys(nextPalette).find((p) => p !== candidate.palette && p !== live.palette)
@@ -238,6 +232,7 @@ async function showDelivery() {
         demo = await createPrint()
         selected = 'print'
         current = undefined
+        lastEdit = undefined
         $('log').replaceChildren()
       },
     },
@@ -245,74 +240,94 @@ async function showDelivery() {
       const state = demo.state()
       const { live, phase, candidate, assets } = state
       const letter = candidate?.revision
+      const replaced = lastEdit
+      lastEdit = letter
       if (live.revision !== current) {
         current = live.revision
         $('poster').innerHTML = illustration(live)
         const description = title(live.palette) + ' · ' + title(live.pattern)
         $('poster').setAttribute('aria-label', 'Print ' + current + ' · ' + description)
         write('edition', live.revision)
+        write('liveHash', short(state.graph.revision))
         write('liveValue', description)
       }
       $('delivery').dataset.phase = phase
       write('phase', phases[phase] + ' · ' + (letter ?? current))
       for (const id of ['advance', 'restart', 'inspect', 'fault', 'replace']) $(id).disabled = false
       $('fault').hidden = !['live', 'waiting'].includes(phase)
+      $('attempt').hidden = phase !== 'failed'
       $('replace').hidden = !['waiting', 'failed'].includes(phase)
       write('fault', phase === 'live' ? 'Palette only' : 'Corrupt pattern')
+      if (letter) write('replace', 'Skip ' + letter)
       let description
+      let message
       switch (phase) {
         case 'live':
           write('advance', 'Prepare update')
-          write(
-            'message',
-            'Change both inputs and hold back the pattern, or change just the palette. Select any node to inspect its inputs.',
-          )
-          description = current + ' is live. ' + title(live.palette) + ' palette, ' + live.pattern + '.'
+          message =
+            action === 'advance'
+              ? 'Print ' +
+                current +
+                ' now uses the new inputs. Select Palette only to check whether Stream reads the pattern again.'
+              : 'Select Palette or Pattern to see its size and the first eight digits of its hash.'
+          description = 'Print ' + current + ' uses ' + live.palette + ' and ' + live.pattern + '.'
           break
         case 'waiting':
           write('advance', 'Deliver pattern')
-          write(
-            'message',
-            'The new palette arrived. The pattern is still on hold, so ' +
-              current +
-              ' remains visible. Deliver the pattern intact, damage it, or replace the pending edit.',
-          )
-          description = letter + ' requested. Pattern paused. ' + current + ' stays live.'
+          message =
+            'The palette for ' +
+            letter +
+            ' arrived. The pattern is on hold. Select Corrupt pattern to change one bit before delivery.'
+          description = 'Stream received the palette for ' + letter + '. Print ' + current + ' stays live.'
           break
         case 'failed':
           write('advance', 'Retry ' + letter)
-          write(
-            'message',
-            'The pattern failed verification. Print ' +
-              letter +
-              ' depends on those bytes and cannot activate. Retry to read an intact copy of the same revision.',
-          )
-          description = letter + ' blocked. Pattern digest mismatch.'
+          message =
+            'Stream rejected the pattern. It kept print ' +
+            current +
+            '. Select Try commit to check the result.'
+          description = 'The pattern for ' + letter + ' failed the hash check.'
           break
-        case 'ready':
+        case 'ready': {
+          const reused = assets.pattern.status === 'cached'
+          const reason =
+            action === 'replace'
+              ? 'You skipped ' +
+                replaced +
+                '. Print ' +
+                letter +
+                ' uses a different palette and the pattern from ' +
+                current +
+                '.'
+              : reused
+                ? 'The pattern has the same hash. Stream reused its bytes.'
+                : 'Both files passed the hash check.'
           write('advance', 'Commit ' + letter)
-          write(
-            'message',
-            (assets.pattern.status === 'cached'
-              ? 'The existing pattern was reused. '
-              : 'Both inputs passed verification. ') +
-              letter +
-              ' is ready. The reader still sees ' +
-              current +
-              ' until you commit the change.',
-          )
+          message = reason + ' Commit ' + letter + ' to replace print ' + current + '.'
           description =
-            (action === 'replace' ? 'Earlier edit superseded. ' : '') +
+            (action === 'replace' ? 'You skipped ' + replaced + '. ' : '') +
             letter +
-            ' ready. Pattern ' +
-            assets.pattern.status +
-            '.'
+            ' is ready. ' +
+            (reused ? 'Stream reused the pattern.' : 'Both files passed.')
           break
+        }
       }
+      if (action === 'attempt') {
+        message =
+          'commit() returned false. The print still uses both files from ' +
+          current +
+          '. Retry ' +
+          letter +
+          ' to read the original pattern.'
+        description = 'Commit returned false. Print ' + current + ' stayed live.'
+      }
+      write('message', message)
       trace(description)
       renderGraph(state, selected, choose)
     },
   )
 }
 
-Promise.all([showWorld(), showDelivery()]).catch(showError)
+Promise.all([showWorld(), showDelivery(), showSession(bind), showReplicas(bind), showBatch(bind)]).catch(
+  showError,
+)

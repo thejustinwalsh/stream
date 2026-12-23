@@ -1,14 +1,16 @@
 import { hash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
+import { compileBatch } from './compile-batch.mjs'
 import { compileParticles } from './compile-particles.mjs'
+import { highlightSnippets } from './highlight.mjs'
 
 const source = (name) => new URL(name, import.meta.url)
 const output = source('../dist/site/')
 const wasm = 'loro_wasm_bg.wasm'
 const bytes = await readFile(new URL(import.meta.resolve('loro-crdt/web/' + wasm)))
 const css = await readFile(source('style.css'))
-const html = await readFile(source('index.html'), 'utf8')
+const html = highlightSnippets(await readFile(source('index.html'), 'utf8'))
 const {
   outputFiles: [bundle],
 } = await build({
@@ -18,7 +20,10 @@ const {
   format: 'esm',
   target: 'es2022',
   // Ship the compiled example without the Node-only compiler.
-  define: { PARTICLE_RELEASE: JSON.stringify(await compileParticles()) },
+  define: {
+    BATCH_RELEASES: JSON.stringify(await compileBatch()),
+    PARTICLE_RELEASE: JSON.stringify(await compileParticles()),
+  },
   bundle: true,
   minify: true,
   write: false,

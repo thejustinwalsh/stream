@@ -3,15 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <title>Stream · How Stream works with Koota</title>
+    <title>When new data takes effect · Stream and Koota</title>
     <meta
       name="description"
-      content="A hands-on guide to loading features in a running Koota world. Experiment with shared dependencies, inspect a Loro graph and recover from a failed update."
+      content="Stop a palette read, apply a Koota trait, and compare the bytes two clients need to catch up. Each example runs in your browser."
     />
-    <meta property="og:title" content="Stream · How Stream works with Koota" />
+    <meta property="og:title" content="When a Koota query changes · Stream" />
     <meta
       property="og:description"
-      content="Add an emitter, share a palette, then try to break a live update. Two interactive experiments with Koota and Loro."
+      content="Follow a shared effect from its first request to its last use. Pause the loader and check the actual Koota query at each step."
     />
     <meta property="og:type" content="article" />
     <meta property="og:image" content="https://tjw.dev/stream/koota.jpg" />
@@ -30,30 +30,31 @@
             <path d="M2 13Q12 -1 22 6T44 2M2 21Q12 7 22 14T44 10M2 29Q12 15 22 22T44 18" /></svg
           >Stream</a
         >
+
         <div class="links">
-          <a href="#koota">Koota</a><a href="#delivery">Live updates</a
+          <a href="#koota">Koota</a><a href="#commit">Commit</a><a href="#batch">Service</a
+          ><a href="#delivery">Updates</a><a href="#replicas">Loro</a
           ><a class="source" href="https://github.com/thejustinwalsh/stream">GitHub ↗</a>
         </div>
       </nav>
     </header>
     <main id="top" class="page">
       <div class="intro">
-        <div class="eyebrow"><span></span> Interactive guide <b>/</b> Experimental research</div>
-        <h1>How Stream works with Koota<span>.</span></h1>
+        <h1>When new data takes effect</h1>
         <p>
-          Two emitters need the same glow effect. Stream loads the palette once and adds a trait to every
-          particle. When is it safe to turn the glow off?
+          Select <strong>Add emitter</strong> to light the stars over the lake. The emitter asks Stream for a
+          palette. Each star is a Koota entity with a <code>Particle</code> trait.
         </p>
       </div>
       <noscript
-        >Enable JavaScript to run the two examples. The code and explanations are also available
-        <a href="https://github.com/thejustinwalsh/stream">on GitHub</a>.</noscript
+        >Enable JavaScript to run these examples. You can also
+        <a href="https://github.com/thejustinwalsh/stream">read the code on GitHub</a>.</noscript
       >
       <p id="error" role="alert" hidden></p>
       <section id="koota" aria-labelledby="first">
         <div class="sheet">
           <div class="scene">
-            <div id="art" role="img" aria-label="A dusk landscape with a field of particles"></div>
+            <div id="art" role="img" aria-label="Particles above a mountain lake"></div>
             <div class="overline">
               <span class="live"><i></i> Koota world</span
               ><button class="reset" id="clear" disabled>↺ Reset</button>
@@ -64,17 +65,16 @@
             </div>
           </div>
           <div class="experiment">
-            <span class="small">01 <em>/</em> Shared dependencies</span>
-            <h2 id="first">Who needs the glow?</h2>
+            <h2 id="first">Particles with Glow</h2>
             <p id="instructions" aria-live="polite">
-              Add an emitter to give the existing particles a glow. Watch what happens to the query below.
+              All 12 particles start without Glow. The query below counts only the particles that have it.
             </p>
             <div class="controls">
-              <button class="primary" id="add" disabled>+ Add emitter</button>
-              <button id="remove" disabled>− Remove</button>
-              <button id="spawn" disabled>+ Particle</button>
+              <button class="primary" id="add" disabled>Add emitter</button>
+              <button id="remove" disabled>Remove emitter</button>
+              <button id="spawn" disabled>Add particle</button>
             </div>
-            <div class="chain" aria-label="Dependency path">
+            <div class="chain" aria-label="Requests, palette and effect">
               <div><span>Needs(Glow)</span><b id="numEmit">–</b></div>
               <i></i>
               <div><span>Palette</span><b id="palette">–</b></div>
@@ -86,82 +86,252 @@
             </div>
           </div>
         </div>
-        <div class="reading">
-          <div>
-            <h3>Ask the world</h3>
-            <p>
-              Each emitter is a Koota entity with a <code>Needs(Glow)</code> tag. Stream watches those tags
-              across the world. The first request starts loading. The last removal ends demand.
-            </p>
-            <p>
-              <strong>Try this.</strong> Add two emitters. Add a particle while both are active. Remove one
-              emitter, then the other. Compare the particle count with the number that still match the query.
-            </p>
-          </div>
-          <div>
-            <h3>Match the particles</h3>
-            <p>
-              <code>Requires(Palette)</code> tells Stream what to load. <code>On(Particle)</code> tells it
-              where to attach the decoded trait. Your system can keep querying the same two Koota traits
-              before, during and after the change.
-            </p>
-            <p>
-              The palette here contains two hue values. The Koota system picks a hue between them using the
-              particle’s age. The illustration uses that value to draw the light.
-            </p>
-          </div>
+        <div class="prose">
+          <p>
+            Add a second emitter. The number of requests doubles, yet the query still finds 12 particles. Add
+            one particle and the count rises to 13. The new particle gets its color immediately.
+          </p>
+          <p>
+            Stream keeps a different count. It listens for Koota entities that gain or lose the
+            <code>Needs(Glow)</code> tag. The first tag starts a palette read. When the last tag goes away,
+            Stream can remove the <code>Glow</code> traits it added.
+          </p>
+          <h3>How a particle gets its color</h3>
         </div>
-        <details class="codebox" open>
-          <summary>The Koota code <span>01</span></summary>
-          <div class="codepair">
-            <div>
-              <a href="https://github.com/thejustinwalsh/stream/blob/main/examples/glow.stream.ts"
-                >glow.stream.ts ↗</a
-              >
-              <pre><code><b>const</b> sparks = defineStream({
+        <div class="codepair codebox">
+          <div>
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/examples/glow.stream.ts"
+              >glow.stream.ts ↗</a
+            >
+            <pre><code data-lang="ts">const sparks = defineStream({
   Particle, Glow, Palette
 })
 
-sparks.feature(Glow,
-  Requires(Palette), On(Particle))
+export default [
+  sparks.feature(Glow,
+    Requires(Palette),
+    On(Particle)),
+  sparks.feature(Palette,
+    LiveUpdate,
+    Asset({
+      id: 'hues',
+      source: Uint8Array.of(30, 210)
+    })),
+]</code></pre>
+          </div>
+          <div>
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/particles.mjs"
+              >particles.mjs ↗</a
+            >
+            <pre><code data-lang="ts">const glowing = world.query(
+  Particle, Glow
+)
 
-sparks.feature(Palette, NextFrame,
-  Asset({ id: 'hues',
-    source: Uint8Array.of(30, 210) }))</code></pre>
+function updateGlow() {
+  glowing.each((particle, glow) =&gt; {
+    const span = glow.to - glow.from
+    glow.hue = glow.from +
+      span * particle.age
+  })
+}</code></pre>
+          </div>
+        </div>
+        <div class="prose">
+          <p>
+            <code>Requires(Palette)</code> gives the decoder access to two bytes. It reads 30 and 210 as the
+            endpoints of a range of hues. A particle halfway through its life gets a hue of 120°, or green.
+          </p>
+          <p>
+            <code>On(Particle)</code> tells Stream where to put <code>Glow</code>. Stream checks the particles
+            that already exist and listens for new ones. If your code gave a particle its own
+            <code>Glow</code> first, Stream leaves that value alone, even during cleanup.
+          </p>
+          <p>
+            At build time, the
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/compile-particles.mjs"
+              >compiler</a
+            >
+            records the size and hash of the palette in a plan. This page ships the two bytes alongside that
+            plan. The
+            <a href="https://github.com/thejustinwalsh/stream#shared-effects-in-koota">decoder</a> can read
+            them without a network request.
+          </p>
+        </div>
+      </section>
+
+      <section id="commit" aria-labelledby="commit-title">
+        <div class="prose">
+          <h2 id="commit-title">Between the read and the write</h2>
+          <p>
+            Select <strong>Start read</strong> in a fresh copy of the same world. This time the reader waits
+            for you. Call <strong>Commit</strong> before the bytes arrive.
+          </p>
+        </div>
+        <div class="sheet lab">
+          <div class="example-code">
+            <div class="bar">
+              <span>Koota session</span><button id="resetLab" class="reset">↺ Reset</button>
             </div>
-            <div>
-              <a href="https://github.com/thejustinwalsh/stream/blob/main/examples/emitters.ts"
-                >emitters.ts ↗</a
-              >
-              <pre><code><b>const</b> emitter = world.spawn(Needs(Glow))
-<b>await</b> session.ready()
-session.nextFrame()
-
-world.query(Particle, Glow).each((p, g) => {
-  g.hue = g.from + (g.to - g.from) * p.age
-})
-
-emitter.destroy()
-<b>await</b> session.ready()
-session.nextFrame()</code></pre>
+            <div id="activeCode">
+              <pre><code data-lang="ts">const matches = world.query(
+  Particle, Glow
+)</code></pre>
+              <pre data-line="request"><code data-lang="ts">const emitter = world.spawn(
+  Needs(Glow)
+)</code></pre>
+              <pre data-line="deliver"><code data-lang="ts">await session.ready()</code></pre>
+              <pre data-line="apply"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
+              <pre data-line="drop"><code data-lang="ts">emitter.destroy()
+await session.ready()</code></pre>
+              <pre data-line="withdraw"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
+            </div>
+            <div class="return"><small>Last commit</small><output id="lastCommit">No calls yet</output></div>
+          </div>
+          <div class="experiment">
+            <div class="bar">
+              <span class="small" id="labPhase">World state</span><span id="calls"></span>
+            </div>
+            <div
+              class="sample"
+              id="membership"
+              role="group"
+              aria-label="Select a particle to read its traits"
+            ></div>
+            <output id="sampleValue"></output>
+            <dl class="watch">
+              <div>
+                <dt>Palette bytes</dt>
+                <dd id="labBytes">–</dd>
+              </div>
+              <div>
+                <dt>Emitters</dt>
+                <dd id="labNeeds">–</dd>
+              </div>
+              <div>
+                <dt><code>matches.length</code></dt>
+                <dd id="labCount">–</dd>
+              </div>
+            </dl>
+            <p id="labNote" aria-live="polite">The query exists before the first request.</p>
+            <div class="controls">
+              <button class="primary" id="stepLab" disabled>Start read</button>
+              <button id="commitLab" disabled>Commit</button>
+              <button id="spawnLab" disabled>Add particle</button>
             </div>
           </div>
+        </div>
+        <div class="prose">
           <p>
-            These excerpts omit imports and setup.
-            <a href="https://github.com/thejustinwalsh/stream#who-owns-the-glow"
-              >Read the complete walkthrough ↗</a
-            >
-            to see how the compiler produces a plan and how the host connects it to a world.
+            Select <strong>Finish read</strong>. Check <code>matches.length</code>. It’s still zero.
+            <code>await session.ready()</code> waits for preparation. Your call to
+            <code>session.commit(LiveUpdate)</code> writes the traits into Koota. The query changes before
+            that call returns. Select a circle to read the particle’s age and hue.
           </p>
-        </details>
-      </section>
-      <section id="delivery" aria-labelledby="second">
-        <div class="sectiontitle">
-          <span class="small">02 <em>/</em> Live updates</span>
-          <h2 id="second">What if only half arrives?</h2>
           <p>
-            Now change two assets together. This print needs a palette and a pattern. Pause one delivery and
-            see whether you can get two different revisions onto the same page.
+            An empty list, <code>[]</code>, means the call applied no changes. You get the same result if you
+            commit too early or commit twice in a row.
+          </p>
+        </div>
+      </section>
+      <section id="batch" aria-labelledby="service-title">
+        <div class="prose">
+          <h2 id="service-title">A rule change during a batch</h2>
+          <p>
+            A service processes records in batches. It can change the labels in its log at any time. It must
+            use the same rules for every record in a batch.
+          </p>
+          <p>
+            Select <strong>Prepare v2</strong> while the batch runs. A single read supplies both features with
+            the same version byte. Each has its own policy for when the change takes effect.
+          </p>
+        </div>
+        <div class="sheet lab service">
+          <div class="example-code">
+            <div class="bar">
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/site/batch.mjs">batch.mjs ↗</a
+              ><button id="batchReset" class="reset">↺ Reset</button>
+            </div>
+            <pre><code data-lang="ts">// Option for store.connect()
+function canActivate(type) {
+  if (type !== Rules) return true
+  return !busy
+}</code></pre>
+            <div id="policyCode">
+              <pre data-call="stage"><code data-lang="ts">await session.update(release)</code></pre>
+              <pre data-call="labels"><code data-lang="ts">session.commit(LiveUpdate)</code></pre>
+              <pre data-call="finish"><code data-lang="ts">busy = false</code></pre>
+              <pre data-call="rules"><code data-lang="ts">session.commit(DeferredUpdate)</code></pre>
+            </div>
+          </div>
+          <div class="experiment">
+            <div class="bar">
+              <span class="small" id="batchStatus">Batch in progress</span><span id="batchReads"></span>
+            </div>
+            <dl class="watch">
+              <div>
+                <dt>Labels · LiveUpdate</dt>
+                <dd id="batchLabels">–</dd>
+              </div>
+              <div>
+                <dt>Rules · DeferredUpdate</dt>
+                <dd id="batchRules">–</dd>
+              </div>
+            </dl>
+            <p id="batchNote" aria-live="polite">Both features use version 1.</p>
+            <div class="controls">
+              <button class="primary" id="stage" disabled>Prepare v2</button
+              ><button id="finish" disabled>Finish batch</button>
+              <button id="labels" disabled>Commit labels</button
+              ><button id="rules" disabled>Commit rules</button>
+            </div>
+          </div>
+        </div>
+        <div class="prose">
+          <p>
+            Commit the labels first. Now commit the rules. The labels change immediately. A call to commit the
+            rules while <code>busy</code> is true returns an empty list. The <code>canActivate</code> check
+            keeps the prepared rules available.
+          </p>
+          <p>
+            Finish the batch and commit the rules again. The read count stays the same. The handler can do
+            this once when the batch ends. Nothing needs to poll the loader.
+          </p>
+          <p>
+            Plain features default to <code>DeferredUpdate</code>. In the particle example,
+            <code>On</code> selects <code>LiveUpdate</code>. Its required palette has to use that policy too.
+            The compiler rejects a required dependency across groups. See the
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/batch.stream.ts"
+              >service declaration</a
+            >.
+          </p>
+          <details class="aside">
+            <summary>If a Koota listener throws during a commit</summary>
+            <p>
+              A listener can throw after the first write. Other code may then see a mix of old and new values.
+              Stop the affected work. Fix the listener and retry the same commit before you resume.
+            </p>
+            <p>
+              The
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/activation-recovery.test.mjs"
+                >recovery test</a
+              >
+              starts with two values, 1 and 2. A failure on the second write can leave 3 and 2. A successful
+              retry reports both changes.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section id="delivery" aria-labelledby="second">
+        <div class="prose">
+          <h2 id="second">Updating two assets together</h2>
+          <p>
+            The print below uses a palette and a pattern. If you apply the palette first, someone can see a
+            mix of two revisions. Here the app asks Stream for a single result, the complete print.
+          </p>
+          <p>
+            Select <strong>Prepare update</strong>. The graph shows the new revision. The demo holds back the
+            pattern so you can compare the graph with the print.
           </p>
         </div>
         <div class="sheet second">
@@ -170,83 +340,177 @@ session.nextFrame()</code></pre>
               <span class="small">Live print <strong id="edition">–</strong></span
               ><button class="reset" id="restart" disabled>↺ Reset</button>
             </div>
-            <div id="poster" role="img" aria-label="The active geometric print"></div>
+            <div id="poster" role="img" aria-label="The current print"></div>
             <div class="caption">
-              <span id="liveValue">Loading the first print…</span><span>Fig. 02</span>
+              <span id="liveValue">Loading the first print…</span><span id="liveHash"></span>
             </div>
           </div>
           <div class="experiment">
             <div class="bar">
-              <span class="small">Graph viewer</span><span id="phase" role="status">Loading</span>
+              <span class="small">Dependency graph</span><span id="phase" role="status">Loading</span>
             </div>
-            <div class="graph" id="graph" aria-label="Select a dependency to inspect it"></div>
+            <div class="graph" id="graph" aria-label="Select a node to show its inputs"></div>
             <div class="inspect">
-              <span id="nodeInfo"></span><button id="inspect" class="link" disabled>Inspect graph</button>
+              <span id="nodeInfo" aria-live="polite"></span
+              ><button id="inspect" class="link" disabled>Show graph data</button>
             </div>
-            <p id="message" aria-live="polite">Preparing the first revision…</p>
+            <p id="message" aria-live="polite">Stream is reading the first print.</p>
             <div class="controls">
               <button class="primary" id="advance" disabled>Prepare update</button>
               <button id="fault" disabled>Corrupt pattern</button>
-              <button id="replace" disabled>Replace edit</button>
+              <button id="replace" disabled>Skip edit</button><button id="attempt" hidden>Try commit</button>
             </div>
           </div>
         </div>
         <div class="under">
           <div>
-            <span class="small">Live trace</span>
-            <ol id="log" aria-label="Last five operations, newest first"></ol>
+            <span class="small">Recent changes</span>
+            <ol id="log" aria-label="Last five changes, newest first"></ol>
           </div>
           <div>
-            <h3>Try to break the update</h3>
+            <h3>One bit changed</h3>
             <p>
-              Choose <strong>Prepare update</strong>, then <strong>Corrupt pattern</strong>. The reader
-              changes one byte in a copy of the pattern. The size still matches. The digest fails. Select the
-              blocked print to see why it cannot activate.
+              <strong>Corrupt pattern</strong> flips one bit in a copy of the file. The size still matches.
+              The hash changes, so Stream rejects the pattern.
             </p>
             <p>
-              Retry the same revision, then commit it. Try a palette-only change next. Select the pattern to
-              check whether the reader fetched its bytes again.
+              Open <strong>Show graph data</strong>. Under <code>blocked</code>, the pattern lists
+              <code>delivery</code>. The print lists <code>dependency</code> because it needs that pattern.
+              Select <strong>Try commit</strong> to check what Stream returns. Retry reads a clean copy of the
+              same revision.
             </p>
           </div>
         </div>
         <dialog id="raw" aria-labelledby="dialogTitle">
           <div class="bar">
-            <h3 id="dialogTitle">Graph snapshot</h3>
+            <h3 id="dialogTitle">Graph data</h3>
             <button id="close">Close ×</button>
           </div>
           <p>
-            From <code>graphFromRows()</code> at inspection time, with the current delivery and dependency
-            status.
+            <code>graph</code> describes the latest edit. <code>blocked</code> lists what Stream cannot
+            prepare. <code>failures</code> records the checks that failed.
           </p>
           <pre id="snapshot" tabindex="0"></pre>
         </dialog>
-        <div class="reading">
-          <div>
-            <h3>Two different decisions</h3>
-            <p>
-              The first experiment used a compiled plan. Koota tags decided <em>which</em> inputs the world
-              needed. In this experiment Stream reads the dependency graph from a Loro tree. The loader checks
-              that the inputs for a new revision are ready. Both experiments leave the moment of activation to
-              the host.
-            </p>
-            <p>
-              Loro stores the feature descriptions and links. The asset bytes live separately. This page uses
-              an in-memory object store so you can interrupt delivery without slowing your network.
-            </p>
+        <div class="prose">
+          <h3>Reading a complete revision</h3>
+          <p>
+            The compiler fixed the particle dependencies at build time. This example uses a Loro tree that the
+            app can edit at runtime. The tree records which assets the print needs. The app keeps the bytes in
+            a separate store.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const selection = view({
+  print: 'print'
+})
+const live = await connection
+  .request(selection)
+
+// After an edit to the tree
+await connection.prepare(selection)
+const before = live.read().print
+const applied = connection.commit()
+const after = live.read().print</code></pre>
           </div>
-          <div>
-            <h3>What the reader sees</h3>
+          <p>
+            <code>view({ print: 'print' })</code> makes the print mandatory. If the pattern fails its check,
+            <code>commit()</code> returns <code>false</code>. Both reads return the old print. If the new
+            print is ready, the second read returns the new print.
+          </p>
+          <p>
+            The graph may change again while you wait. Select <strong>Skip B</strong> while B is pending. The
+            demo prepares C with a new palette and the pattern from A. A late result for B cannot replace C.
+          </p>
+          <details class="aside">
+            <summary>How Stream detects a stale result</summary>
             <p>
-              The reader holds one live selection for the print. Preparing a candidate leaves the current
-              value visible. A successful commit advances that selection to the prepared result. The letters
-              are labels for this example. Inspect the graph to see the actual revisions.
-            </p>
-            <p>
-              <a href="https://github.com/thejustinwalsh/stream/blob/main/site/runtime.mjs"
-                >Read the delivery code ↗</a
+              The
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/spike/connection.mjs"
+                >tree connection</a
               >
+              records the Loro version at the start of preparation. At commit it checks that the request is
+              still current and that the version still matches.
             </p>
+            <p>
+              It also checks the clock. If a scheduled change took effect in the meantime, the app must
+              prepare the selection again. The
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/site/runtime.mjs">print demo</a>
+              uses manual edits so you can control the timing.
+            </p>
+          </details>
+        </div>
+      </section>
+
+      <section id="replicas" aria-labelledby="copies-title">
+        <div class="prose">
+          <h2 id="copies-title">The cost of one edit</h2>
+          <p>
+            Select <strong>Change palette</strong>. Both clients start with the same print. The first asks
+            Loro for a delta, the edits since its last sync. The other asks for a full snapshot of the tree.
+          </p>
+          <p>
+            Each client keeps its own file cache. Blue measures the graph bytes. Orange measures the bytes for
+            files missing from that cache.
+          </p>
+        </div>
+        <div class="transfer sheet">
+          <div class="author">
+            <div class="bar">
+              <span class="small">Author</span
+              ><button class="reset" id="resetCopies" disabled>↺ Reset</button>
+            </div>
+            <div id="authorGraph"></div>
+            <div class="controls">
+              <button id="edit" disabled>Change palette</button
+              ><button id="pattern" disabled>Remove pattern</button>
+            </div>
           </div>
+          <div class="clients">
+            <div class="bar">
+              <span class="small" id="chartTitle">Initial sync</span><span id="edits"></span>
+            </div>
+            <div id="byteChart"></div>
+            <p id="syncNote" aria-live="polite">Both clients start with a snapshot.</p>
+            <button id="sync" class="primary" disabled>Sync both clients</button>
+          </div>
+        </div>
+        <div class="prose">
+          <p>
+            Sync both clients. Compare the revision beside each client with the author’s revision. Both
+            clients now agree on the print.
+          </p>
+          <h3>Change the graph without sending a file</h3>
+          <ol class="steps">
+            <li>Remove the pattern. The author removes its node and the link from the print.</li>
+            <li>Sync both clients. Each client keeps its copy of the old pattern.</li>
+            <li>
+              Restore the pattern. Both clients recognize its hash. The next sync needs zero file bytes.
+            </li>
+          </ol>
+          <p>
+            Edits to the graph still cost bytes. You can even remove and restore the pattern before a sync.
+            The graph can end up with the same revision while Loro has new edits to send.
+          </p>
+          <div class="codebox standalone">
+            <pre><code data-lang="ts">const since = delta.tree.version()
+const update = author.tree
+  .delta(since)
+const snapshot = author.tree
+  .snapshot()</code></pre>
+          </div>
+          <p>
+            These counts come from the
+            <a href="https://github.com/thejustinwalsh/stream/blob/main/site/replicas.mjs"
+              >encoded Loro data and the missing files</a
+            >
+            in your browser. They exclude the client’s version request and network overhead. A long series of
+            edits can cost more than a snapshot.
+          </p>
+          <p>
+            The two numbers measure separate decisions. Loro uses the client’s version to find missing edits.
+            The client uses content hashes to find missing files. Even a client that needs a full snapshot can
+            keep its cached files.
+          </p>
         </div>
       </section>
     </main>
@@ -261,7 +525,7 @@ session.nextFrame()</code></pre>
       import('./main.mjs').catch(() => {
         const box = document.querySelector('#error')
         box.hidden = false
-        box.textContent = 'The interactive module could not load. Reload this page to try again.'
+        box.textContent = 'The browser could not load the examples. Reload this page to try again.'
       })
     </script>
   </body>
