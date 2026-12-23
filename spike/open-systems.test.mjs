@@ -4,18 +4,18 @@ import { createTree, buildTree, encodeRelease, openSystems } from '@automata-pin
 import { compileSystems } from './systems.mjs'
 
 test('a room can authorize a prepared program, and partial updates leave its current steps intact', async (t) => {
-  const origin = 'https://game.invalid/dlc/stream/'
+  const origin = 'https://example.invalid/charts/'
   const source = new URL('../examples/effects.stream.ts', import.meta.url)
   const author = createTree()
   t.after(() => author.dispose())
   const files = new Map()
   let head
-  function publish(amount, charged) {
-    const { specs } = compileSystems(source, { inputs: { amount, charged }, target: 'wasm' })
+  function publish(amount, double) {
+    const { specs } = compileSystems(source, { inputs: { amount, double }, target: 'wasm' })
     const release = encodeRelease(buildTree(author, specs), head)
     head = release.head
     for (const [key, body] of release.files) files.set(key, body)
-    return 'objects/' + author.rows().find((row) => row.id === 'boost').variants[0].assets[0].hash
+    return 'objects/' + author.rows().find((row) => row.id === 'offset').variants[0].assets[0].hash
   }
   let missing
   const reads = []
@@ -56,5 +56,5 @@ test('a room can authorize a prepared program, and partial updates leave its cur
   assert.ok(rules.commit(await rules.prepare([])))
   assert.equal(rules.step(10, 0), 10)
   await rules.dispose()
-  await assert.rejects(rules.prepare(['boost']), /Closed/)
+  await assert.rejects(rules.prepare(['offset']), /Closed/)
 })

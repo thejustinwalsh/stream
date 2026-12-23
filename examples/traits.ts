@@ -1,19 +1,20 @@
-// Only the game host reads and writes a running world.
 import { Needs, type World, type Release } from '@automata-pinata/stream'
-import { Player, Race, SnowTrail, track } from './roles.ts'
+import { Accent, Chart, dashboard, Panel } from './roles.ts'
 
-export async function play(world: World, release: Release) {
-  const stream = await track.connect(world, release, {
-    Race: () => ({ laps: 3 }),
-    SnowTrail: () => ({ color: 'mint' }),
+export async function loadChart(world: World, release: Release) {
+  const session = await dashboard.connect(world, release, {
+    Chart: (assets) => ({ columns: assets.bytes('columns')[0] }),
+    Accent: () => ({ color: 'teal' }),
   })
-  const pilot = world.spawn(Player, Needs(Race))
-  await stream.ready()
-  stream.nextHeat()
-  stream.nextFrame()
-  const laps: number | undefined = world.get(Race)?.laps
-  const color: string | undefined = world.get(pilot, SnowTrail)?.color
-  world.destroy(pilot)
-  await stream.dispose()
-  return { laps, color }
+  const panel = world.spawn(Panel, Needs(Chart))
+  try {
+    await session.ready()
+    await session.settled() // Include the optional accent in this sample.
+    session.nextHeat() // Install the chart and its layout together.
+    session.nextFrame()
+    return { columns: world.get(Chart)?.columns, color: world.get(panel, Accent)?.color }
+  } finally {
+    world.destroy(panel)
+    await session.dispose()
+  }
 }

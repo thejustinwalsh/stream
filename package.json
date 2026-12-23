@@ -67,12 +67,15 @@
   "scripts": {
     "prepack": "npm run build",
     "build": "cargo rustc --locked --release --target wasm32-unknown-unknown --target-dir dist/target -- -C link-arg=-zstack-size=65536 && tsc -p tsconfig.json && node embed.mjs",
-    "test": "npm run build && cargo test --locked --target-dir dist/target && npm run test:unit && tsc -p examples/tsconfig.json && node examples/koota.ts && node examples/router.ts && npm run test:property",
+    "test": "npm run build && cargo test --locked --target-dir dist/target && npm run test:unit && tsc -p examples/tsconfig.json && node examples/koota.ts && node examples/emitters.ts && node examples/router.ts && npm run test:property",
     "test:package": "npm run build && node --test tests/consumer.mjs",
     "test:unit": "node --test 'tests/*.test.mjs' 'spike/*.test.mjs'",
     "test:property": "node --test 'properties/*.test.mjs'",
     "test:mutation": "node qa/mutations.mjs",
     "test:browser": "node qa/react.mjs",
+    "site:build": "node site/build.mjs",
+    "site:serve": "npm run site:build && node site/serve.mjs",
+    "test:site": "npm run site:build && node --test 'site/*.test.mjs'",
     "verify": "npm test && npm run test:mutation && node --test tests/consumer.mjs && npm run test:browser"
   },
   "imports": {

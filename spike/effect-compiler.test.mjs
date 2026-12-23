@@ -5,7 +5,7 @@ import { compileEffect } from './effect-compiler.mjs'
 import { buildEffect } from './effect-build.mjs'
 import { compileStep } from './steps.mjs'
 import pulse from '../examples/pulse.ts'
-import launch from '../examples/launch.ts'
+import offset from '../examples/offset.ts'
 import scale from '../examples/scale.ts'
 
 const values = [-2147483648, -2147483647, -65, -64, -3, -1, 0, 1, 2, 3, 4, 63, 64, 2147483647]
@@ -51,7 +51,7 @@ test('the JS target applies the same i32 conversion and argument order as Wasm',
   }
 })
 
-for (const [name, reference] of Object.entries({ pulse, launch, scale })) {
+for (const [name, reference] of Object.entries({ pulse, offset, scale })) {
   test(name + ' matches its TypeScript implementation across signed i32 inputs', () => {
     // Only the test imports these fixed, trusted fixtures as reference functions.
     const url = new URL('../examples/' + name + '.ts', import.meta.url)

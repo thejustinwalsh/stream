@@ -11,19 +11,19 @@ Use `createScope<K, T>()` when the host already has a loader or admission gate. 
 ```js
 import { createScope } from '@automata-pinata/stream/live'
 
-const roads = createScope()
-const source = roads.request('west')
-roads.publish('west', Object.freeze({ width: 10 }))
+const colors = createScope()
+const source = colors.request('accent')
+colors.publish('accent', 'teal')
 
-const road = await source
-const stop = road.subscribe(() => {
-  const state = roads.peek('west')
-  if (state.status === 'ready') console.log(state.live.read().width)
+const accent = await source
+const stop = accent.subscribe(() => {
+  const state = colors.peek('accent')
+  if (state.status === 'ready') console.log(state.live.read())
 })
-roads.publish('west', Object.freeze({ width: 12 })) // prints 12
+colors.publish('accent', 'coral') // prints coral
 stop()
-roads.remove('west')
-roads.dispose()
+colors.remove('accent')
+colors.dispose()
 ```
 
 The host owns snapshot immutability. Replace the object when the value changes. Publishing the same value according to `Object.is` skips notification. Mutating an object in place can leave readers out of sync.
@@ -44,7 +44,7 @@ A failed request keeps its rejected promise. Explicitly publish a recovered valu
 
 ## Select a tree projection
 
-Define the shape once. Each field selects a stable graph ID, a registered Koota trait or another view. Share the frozen `traits` registry from `defineStream` with the tree connection. A host resolves the `Course` trait by object identity. Across separate builds, the string key `course` is the release contract. The host operation validates the wire data and supplies the promised trait shape.
+Define the shape once. Each field selects a stable graph ID, a registered Koota trait or another view. Share the frozen `traits` registry from `defineStream` with the tree connection. A host resolves the `Chart` trait by object identity. Across separate builds, the string key `chart` is the release contract. The host operation validates the wire data and supplies the promised trait shape.
 
 ```ts
 import {
@@ -59,35 +59,35 @@ import {
   type TreeConnection,
 } from '@automata-pinata/stream'
 
-const Course = trait(required<{ laps: number }>())
-const game = defineStream({ course: Course })
-const Card = view({ rules: Course })
-const Lobby = view({ card: Card, poster: defer('poster') })
+const Chart = trait(required<{ columns: number }>())
+const dashboard = defineStream({ chart: Chart })
+const Card = view({ layout: Chart })
+const Dashboard = view({ card: Card, legend: defer('legend') })
 
-async function openLobby(tree: TreeFeed['tree'], read: Parameters<typeof connectTree>[1]['read']) {
+async function openDashboard(tree: TreeFeed['tree'], read: Parameters<typeof connectTree>[1]['read']) {
   return connectTree(tree, {
-    roots: ['safety'],
-    traits: game.traits,
+    roots: ['settings'],
+    traits: dashboard.traits,
     read,
     operations: {
-      'safety.v1': () => true,
-      'course.v1': ({ data }) => {
+      'settings.v1': () => true,
+      'chart.v1': ({ data }) => {
         if (typeof data !== 'number' || !Number.isSafeInteger(data) || data < 1) {
-          throw Error('Expected a positive lap count')
+          throw Error('Expected a positive column count')
         }
-        return { laps: data }
+        return { columns: data }
       },
-      'poster.v1': ({ data }) => data,
+      'legend.v1': ({ data }) => data,
     },
   })
 }
 
 async function firstCard(connection: TreeConnection) {
-  const live = await connection.request(Lobby)
+  const live = await connection.request(Dashboard)
   const snapshot = live.read()
-  const { rules } = readView(Card, snapshot.card)
-  const poster = snapshot.poster.status === 'ready' ? snapshot.poster.data : null
-  return { laps: rules.laps, poster }
+  const { layout } = readView(Card, snapshot.card)
+  const legend = snapshot.legend.status === 'ready' ? snapshot.legend.data : null
+  return { columns: layout.columns, legend }
 }
 ```
 
@@ -95,17 +95,17 @@ async function firstCard(connection: TreeConnection) {
 - If a required selection ID has no row in the current release, `prepare` and a cold `request` reject before fetching assets and name that ID. Retry with `prepare` after fixing the ID or receiving a new release. A declared row blocked by scheduling or capabilities can still veto `commit()`.
 - `defer(id)` still demands the field and its inputs. If unavailable, that field is `{ status: 'unavailable' }`. Success returns `{ status: 'ready', data }`. This controls admission only. Transfers share the same preparation and publication boundary. Required dependencies and other mandatory uses of the same ID remain required.
 - A nested field holds an opaque `ViewRef`. Call `readView(Card, snapshot.card)` with the original child definition. The result belongs to that snapshot. Read the new parent snapshot after a replacement. Field masking limits what callers see through the selection. Use a separate authorization policy for sensitive data.
-- Selecting a trait uses its registered ID. It does not add the trait to a Koota world. Read installed Koota state directly through `world.get(Course)` or use the [static Koota adapter](authoring.md#install-a-static-plan-in-koota).
+- Selecting a trait uses its registered ID. It does not add the trait to a Koota world. Read installed Koota state directly through `world.get(Chart)` or use the [static Koota adapter](authoring.md#install-a-static-plan-in-koota).
 
 ### Stage before the first read
 
 A `TreeConnection` owns one aggregate projection. For manual admission start preparation, join the pending selection and inspect the candidate at the host boundary. The fragment below continues the previous example.
 
 ```ts
-async function stageLobby(connection: TreeConnection) {
-  const staging = connection.prepare(Lobby)
-  const source = connection.request(Lobby)
-  if (!(await staging)) throw Error('Lobby preparation superseded')
+async function stageDashboard(connection: TreeConnection) {
+  const staging = connection.prepare(Dashboard)
+  const source = connection.request(Dashboard)
+  if (!(await staging)) throw Error('Dashboard preparation superseded')
   return {
     source,
     admit: () => connection.commit(),
@@ -129,11 +129,11 @@ import * as React from 'react'
 import { bindReact, type Live } from '@automata-pinata/stream/live'
 
 const { useLive } = bindReact(React)
-type Rules = Readonly<{ laps: number }>
+type Layout = Readonly<{ columns: number }>
 
-export function LapCount({ source }: { source: Live<Rules> | Promise<Live<Rules>> }) {
-  const rules = useLive(source)
-  return <output>{rules.laps}</output>
+export function ColumnCount({ source }: { source: Live<Layout> | Promise<Live<Layout>> }) {
+  const layout = useLive(source)
+  return <output>{layout.columns}</output>
 }
 ```
 

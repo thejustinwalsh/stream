@@ -1,9 +1,9 @@
 import { Needs } from '@automata-pinata/stream'
 import { createWorld } from 'koota/isolated'
 import { tick } from '../plan.mjs'
-import { racing, Player, Race, SnowTrail } from './traits.mjs'
+import { dashboard, Panel, Chart, Highlight } from './traits.mjs'
 
-export async function raceHost(firstRelease, onError) {
+export async function chartHost(firstRelease, onError) {
   const world = createWorld()
   let content
   async function dispose() {
@@ -15,22 +15,22 @@ export async function raceHost(firstRelease, onError) {
   }
 
   try {
-    content = await racing.connect(
+    content = await dashboard.connect(
       world,
       firstRelease,
       {
-        race: ({ json, plan }) => {
-          const deck = json('deck')
-          const collider = json('collider')
-          if (!Number.isFinite(deck.center) || deck.center !== collider.center)
-            throw Error('Incompatible road')
-          return { deck, collider, speed: plan.speed }
+        chart: ({ json, plan }) => {
+          const series = json('series')
+          const axis = json('axis')
+          if (!Number.isFinite(series.center) || series.center !== axis.center)
+            throw Error('Series and axis have different centers')
+          return { series, axis, speed: plan.speed }
         },
-        snow: ({ json }) => json('flake'),
+        highlight: ({ json }) => json('ink'),
       },
       { onError },
     )
-    world.add(Needs(Race))
+    world.add(Needs(Chart))
     await content.ready()
   } catch (error) {
     await dispose()
@@ -38,22 +38,22 @@ export async function raceHost(firstRelease, onError) {
   }
 
   return {
-    join: () => world.spawn(Player),
-    trail: (pilot) => world.get(pilot, SnowTrail)?.color,
+    addPanel: () => world.spawn(Panel),
+    color: (panel) => world.get(panel, Highlight)?.color,
     update: (release) => content.update(release),
     settled: () => content.settled(),
     nextFrame: () => content.nextFrame(),
-    nextHeat() {
+    refresh() {
       content.nextHeat()
-      if (!world.get(Race)) throw Error('No verified road')
+      if (!world.get(Chart)) throw Error('Missing chart data')
     },
     sample(speed = 1500) {
-      const race = world.get(Race)
+      const chart = world.get(Chart)
       return {
-        deck: race.deck.center,
-        collider: race.collider.center,
-        speed: tick(speed, race),
-        trails: world.query(Player, SnowTrail).length,
+        series: chart.series.center,
+        axis: chart.axis.center,
+        speed: tick(speed, chart),
+        highlights: world.query(Panel, Highlight).length,
       }
     },
     dispose,

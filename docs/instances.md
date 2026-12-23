@@ -8,8 +8,8 @@ request is still current and admitted, then install the full selection once.
 ```ts
 import { createInstances, trait, type World } from '@automata-pinata/stream'
 
-const Track = trait({ x: 0 })
-function tracks(world: World) {
+const Point = trait({ x: 0 })
+function points(world: World) {
   const instances = createInstances(world)
   return {
     install(rows: readonly { id: string; revision: string; x: number }[]) {
@@ -17,7 +17,7 @@ function tracks(world: World) {
         rows.map(({ id, revision, x }) => ({
           key: id,
           revision,
-          traits: [Track({ x })],
+          traits: [Point({ x })],
         })),
       )
     },
@@ -29,7 +29,7 @@ function tracks(world: World) {
 ```
 
 Keep keys unique in the selection. Change the revision whenever the initializer
-changes. Reusing a key and revision preserves simulation state. Missing keys
+changes. Reusing a key and revision preserves local state. Missing keys
 retire their entities. External destruction makes `get` return `undefined` until
 the next replacement. `clear()` allows reuse. `dispose()`, world destruction and
 world reset end ownership.

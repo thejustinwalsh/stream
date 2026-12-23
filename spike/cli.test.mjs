@@ -11,7 +11,7 @@ import { compileStep } from './steps.mjs'
 
 const runner = promisify(execFile)
 const cli = join(import.meta.dirname, 'cli.mjs')
-const winter = join(import.meta.dirname, 'examples/winter.mjs')
+const scrolling = join(import.meta.dirname, 'examples/scrolling.mjs')
 const call = async (...args) => (await runner(process.execPath, [cli, ...args], { env: {} })).stdout.trim()
 
 async function fixture(t) {
@@ -92,16 +92,16 @@ test('effect never overwrites files or follows an output symlink', async (t) => 
   assert.equal(await readFile(join(out, 'step.mjs'), 'utf8'), 'keep this')
 })
 
-test('explain follows the selected feature, and check validates the whole game by default', async () => {
+test('explain follows the selected feature, and check validates the whole chart by default', async () => {
   assert.match(await call('--help'), /trusted local/)
-  assert.match(await call('check', winter), /Checked 5 groups/)
-  const report = await call('explain', winter, '--root', 'ice')
-  assert.match(report, /1\. road · nextHeat · required by ice/)
-  assert.match(report, /asset collider [a-f0-9]{64}/)
-  assert.match(report, /2\. ice · nextHeat · selected/)
+  assert.match(await call('check', scrolling), /Checked 5 groups/)
+  const report = await call('explain', scrolling, '--root', 'damping')
+  assert.match(report, /1\. data · nextHeat · required by damping/)
+  assert.match(report, /asset axis [a-f0-9]{64}/)
+  assert.match(report, /2\. damping · nextHeat · selected/)
   assert.match(report, /speed-v1 · floor\(min\(1600, speed \+ 0\) × 90 \/ 100\)/)
-  assert.doesNotMatch(report, /snow|flake/)
-  await assert.rejects(call('check', winter, '--root', 'missing'), /Missing dependency/)
+  assert.doesNotMatch(report, /highlight|ink/)
+  await assert.rejects(call('check', scrolling, '--root', 'missing'), /Missing dependency/)
 })
 
 test('explain presents UTC windows including an open end, without choosing a wall clock', async (t) => {

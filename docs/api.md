@@ -34,11 +34,11 @@ const feed = openTreeFeed({ read: (hash) => files.get('objects/' + hash) })
 let head
 
 try {
-  for (const laps of [3, 5]) {
+  for (const color of ['teal', 'coral']) {
     const build = buildTree(author, [
       {
-        id: 'race',
-        variants: [{ capability: 'race.v1', data: { laps } }],
+        id: 'accent',
+        variants: [{ capability: 'color.v1', data: { color } }],
       },
     ])
     const release = encodeRelease(build, head, { bootstrap: true })
@@ -102,10 +102,10 @@ Use `createStepBuffer(capacity)` for a fixed Wasm-backed Int32Array. Pass a dist
 
 ## Match and room admission
 
-Supply a shared contract name, approved head, roots, operations, object reader and a compatible roster. The host controls player identity, clock, message transport and permission to start. A matching receipt checks agreement on the staged content and contract. It cannot establish participant honesty.
+Supply a shared contract name, approved head, roots, operations, object reader and a compatible roster. The host controls participant identity, clock, message transport and permission to start. A matching receipt checks agreement on the staged content and contract. It cannot establish participant honesty.
 
 1. For a single round call `await hostMatch(options)` and send `host.offer` over your transport. Each peer calls `await joinMatch(offer, runtime)` and returns its `receipt`. The host calls `ack(id, receipt)` for each participant. `leave(id)` clears that participant’s readiness before the start.
-2. `host.start(now)` requires all expected acknowledgments and an eligible start time. Gate simulation on its result. The match supplies `digest`, `get`, `step`, `stepBatch` and asynchronous `dispose`.
+2. `host.start(now)` requires all expected acknowledgments and an eligible start time. Use its result to decide when to begin. The match supplies `digest`, `get`, `step`, `stepBatch` and asynchronous `dispose`.
 3. For successive rounds use `createLiveRoom(options)` and `createLivePeer(options)`. Relay the room’s `await propose(...)` result. A peer uses `stage(offer)` or `ready(offer, retryOptions)` for retryable reads. A later `ready` supersedes the previous attempt. Relay the receipt to `room.ack`.
 4. Call `room.tick(n, now)` starting at 1. If no frame is returned, retry the same tick. Send each returned frame to `peer.tick(frame)` in order. Only a matching start frame promotes the pending round. Call `finish()` on both sides at round end. A new proposal can prepare during an active round.
 5. `room.setPlayers(roster)` affects the next admission. `room.upgradeWhenIdle({ contract, operations })` waits for an idle, empty roster. Dispose each session when finished.
@@ -117,25 +117,26 @@ Use `await stream({ prepare, dispose? })` for host-owned resources without a rel
 ```js
 import { stream } from '@automata-pinata/stream'
 
-const pool = await stream({ prepare: (revision) => ({ revision }) })
-let occupied = true
-const slots = pool.view({ canSwap: () => !occupied })
+const pool = await stream({ prepare: (color) => ({ color }) })
+let editing = false
+const slots = pool.view({ canSwap: () => !editing })
 
 try {
-  await slots.prepare('road', 'A')
+  await slots.prepare('accent', 'teal')
   slots.commit()
-  await slots.prepare('road', 'B')
+  editing = true
+  await slots.prepare('accent', 'coral')
   slots.commit()
-  console.log(slots.revision('road')) // A
-  occupied = false
+  console.log(slots.revision('accent')) // teal
+  editing = false
   slots.commit()
-  console.log(slots.get('road').revision) // B
+  console.log(slots.get('accent').color) // coral
 } finally {
   await pool.dispose()
 }
 ```
 
-`pool.view({ signal?, canSwap? })` creates an independent table. First installation bypasses the occupancy veto. For replacement or voluntary removal, the synchronous veto receives a change, current value and incoming value (undefined for removal). Check initial eligibility separately. Atomicity is per slot. Group resources that must change together into one prepared handle.
+`pool.view({ signal?, canSwap? })` creates an independent table. First installation bypasses the `canSwap` check. For replacement or voluntary removal, the synchronous veto receives a change, current value and incoming value (undefined for removal). Check initial eligibility separately. Atomicity is per slot. Group resources that must change together into one prepared handle.
 
 `slots.prepare(key, revision)` resolves true for readiness, false for supersession or rejects on a current failure. `remove(key)` cancels pending work and schedules removal. `commit()` returns applied changes. `revision(key)`, `get(key)` and `each((value, key) => …)` inspect installed values. `slots.dispose()` immediately closes the view. `await pool.dispose()` closes all views and drains jobs. Even a loader that ignores cancellation must eventually settle. Cleanup should wait for outstanding readers and GPU work. Shutdown reports cleanup failures through an AggregateError.
 

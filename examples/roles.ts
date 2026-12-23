@@ -1,9 +1,9 @@
 'use stream'
 
-import { defineStream, trait, required } from '@automata-pinata/stream'
+import { defineStream, required, trait } from '@automata-pinata/stream'
 
-export const Player = trait()
-export const Race = trait(required<{ laps: number }>())
-export const Ice = trait()
-export const SnowTrail = trait({ color: '' })
-export const track = defineStream({ Race, Player, Ice, SnowTrail })
+export const Panel = trait()
+export const Chart = trait(required<{ columns: number }>())
+export const Layout = trait()
+export const Accent = trait({ color: '' })
+export const dashboard = defineStream({ Chart, Layout, Panel, Accent })

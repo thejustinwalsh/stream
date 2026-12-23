@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Stream · How Stream works with Koota</title>
+    <meta
+      name="description"
+      content="A hands-on guide to loading features in a running Koota world. Experiment with shared dependencies, inspect a Loro graph and recover from a failed update."
+    />
+    <meta property="og:title" content="Stream · How Stream works with Koota" />
+    <meta
+      property="og:description"
+      content="Add an emitter, share a palette, then try to break a live update. Two interactive experiments with Koota and Loro."
+    />
+    <meta property="og:type" content="article" />
+    <meta property="og:image" content="https://tjw.dev/stream/koota.jpg" />
+    <meta property="og:url" content="https://tjw.dev/stream/" />
+    <link rel="stylesheet" href="./style.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' fill='%232949f2' rx='10'/%3E%3Cpath d='M6 18Q15 4 22 12T35 9M6 25Q15 11 22 19T35 16M6 32Q15 18 22 26T35 23' stroke='white' fill='none' stroke-width='3'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <header>
+      <nav class="page" aria-label="Article">
+        <a class="brand" href="#top"
+          ><svg viewBox="0 0 46 33" aria-hidden="true">
+            <path d="M2 13Q12 -1 22 6T44 2M2 21Q12 7 22 14T44 10M2 29Q12 15 22 22T44 18" /></svg
+          >Stream</a
+        >
+        <div class="links">
+          <a href="#koota">Koota</a><a href="#delivery">Live updates</a
+          ><a class="source" href="https://github.com/thejustinwalsh/stream">GitHub ↗</a>
+        </div>
+      </nav>
+    </header>
+    <main id="top" class="page">
+      <div class="intro">
+        <div class="eyebrow"><span></span> Interactive guide <b>/</b> Experimental research</div>
+        <h1>How Stream works with Koota<span>.</span></h1>
+        <p>
+          Two emitters need the same glow effect. Stream loads the palette once and adds a trait to every
+          particle. When is it safe to turn the glow off?
+        </p>
+      </div>
+      <noscript
+        >Enable JavaScript to run the two examples. The code and explanations are also available
+        <a href="https://github.com/thejustinwalsh/stream">on GitHub</a>.</noscript
+      >
+      <p id="error" role="alert" hidden></p>
+      <section id="koota" aria-labelledby="first">
+        <div class="sheet">
+          <div class="scene">
+            <div id="art" role="img" aria-label="A dusk landscape with a field of particles"></div>
+            <div class="overline">
+              <span class="live"><i></i> Koota world</span
+              ><button class="reset" id="clear" disabled>↺ Reset</button>
+            </div>
+            <div class="meter">
+              <span><strong id="numParticles">–</strong> particles</span
+              ><span><strong id="numGlowing">–</strong> glowing</span>
+            </div>
+          </div>
+          <div class="experiment">
+            <span class="small">01 <em>/</em> Shared dependencies</span>
+            <h2 id="first">Who needs the glow?</h2>
+            <p id="instructions" aria-live="polite">
+              Add an emitter to give the existing particles a glow. Watch what happens to the query below.
+            </p>
+            <div class="controls">
+              <button class="primary" id="add" disabled>+ Add emitter</button>
+              <button id="remove" disabled>− Remove</button>
+              <button id="spawn" disabled>+ Particle</button>
+            </div>
+            <div class="chain" aria-label="Dependency path">
+              <div><span>Needs(Glow)</span><b id="numEmit">–</b></div>
+              <i></i>
+              <div><span>Palette</span><b id="palette">–</b></div>
+              <i></i>
+              <div><span>Glow</span><b id="glow">–</b></div>
+            </div>
+            <div class="query">
+              <code>world.query(Particle, Glow).length</code><output id="query">…</output>
+            </div>
+          </div>
+        </div>
+        <div class="reading">
+          <div>
+            <h3>Ask the world</h3>
+            <p>
+              Each emitter is a Koota entity with a <code>Needs(Glow)</code> tag. Stream watches those tags
+              across the world. The first request starts loading. The last removal ends demand.
+            </p>
+            <p>
+              <strong>Try this.</strong> Add two emitters. Add a particle while both are active. Remove one
+              emitter, then the other. Compare the particle count with the number that still match the query.
+            </p>
+          </div>
+          <div>
+            <h3>Match the particles</h3>
+            <p>
+              <code>Requires(Palette)</code> tells Stream what to load. <code>On(Particle)</code> tells it
+              where to attach the decoded trait. Your system can keep querying the same two Koota traits
+              before, during and after the change.
+            </p>
+            <p>
+              The palette here contains two hue values. The Koota system picks a hue between them using the
+              particle’s age. The illustration uses that value to draw the light.
+            </p>
+          </div>
+        </div>
+        <details class="codebox" open>
+          <summary>The Koota code <span>01</span></summary>
+          <div class="codepair">
+            <div>
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/examples/glow.stream.ts"
+                >glow.stream.ts ↗</a
+              >
+              <pre><code><b>const</b> sparks = defineStream({
+  Particle, Glow, Palette
+})
+
+sparks.feature(Glow,
+  Requires(Palette), On(Particle))
+
+sparks.feature(Palette, NextFrame,
+  Asset({ id: 'hues',
+    source: Uint8Array.of(30, 210) }))</code></pre>
+            </div>
+            <div>
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/examples/emitters.ts"
+                >emitters.ts ↗</a
+              >
+              <pre><code><b>const</b> emitter = world.spawn(Needs(Glow))
+<b>await</b> session.ready()
+session.nextFrame()
+
+world.query(Particle, Glow).each((p, g) => {
+  g.hue = g.from + (g.to - g.from) * p.age
+})
+
+emitter.destroy()
+<b>await</b> session.ready()
+session.nextFrame()</code></pre>
+            </div>
+          </div>
+          <p>
+            These excerpts omit imports and setup.
+            <a href="https://github.com/thejustinwalsh/stream#who-owns-the-glow"
+              >Read the complete walkthrough ↗</a
+            >
+            to see how the compiler produces a plan and how the host connects it to a world.
+          </p>
+        </details>
+      </section>
+      <section id="delivery" aria-labelledby="second">
+        <div class="sectiontitle">
+          <span class="small">02 <em>/</em> Live updates</span>
+          <h2 id="second">What if only half arrives?</h2>
+          <p>
+            Now change two assets together. This print needs a palette and a pattern. Pause one delivery and
+            see whether you can get two different revisions onto the same page.
+          </p>
+        </div>
+        <div class="sheet second">
+          <div class="printside">
+            <div class="bar">
+              <span class="small">Live print <strong id="edition">–</strong></span
+              ><button class="reset" id="restart" disabled>↺ Reset</button>
+            </div>
+            <div id="poster" role="img" aria-label="The active geometric print"></div>
+            <div class="caption">
+              <span id="liveValue">Loading the first print…</span><span>Fig. 02</span>
+            </div>
+          </div>
+          <div class="experiment">
+            <div class="bar">
+              <span class="small">Graph viewer</span><span id="phase" role="status">Loading</span>
+            </div>
+            <div class="graph" id="graph" aria-label="Select a dependency to inspect it"></div>
+            <div class="inspect">
+              <span id="nodeInfo"></span><button id="inspect" class="link" disabled>Inspect graph</button>
+            </div>
+            <p id="message" aria-live="polite">Preparing the first revision…</p>
+            <div class="controls">
+              <button class="primary" id="advance" disabled>Prepare update</button>
+              <button id="fault" disabled>Corrupt pattern</button>
+              <button id="replace" disabled>Replace edit</button>
+            </div>
+          </div>
+        </div>
+        <div class="under">
+          <div>
+            <span class="small">Live trace</span>
+            <ol id="log" aria-label="Last five operations, newest first"></ol>
+          </div>
+          <div>
+            <h3>Try to break the update</h3>
+            <p>
+              Choose <strong>Prepare update</strong>, then <strong>Corrupt pattern</strong>. The reader
+              changes one byte in a copy of the pattern. The size still matches. The digest fails. Select the
+              blocked print to see why it cannot activate.
+            </p>
+            <p>
+              Retry the same revision, then commit it. Try a palette-only change next. Select the pattern to
+              check whether the reader fetched its bytes again.
+            </p>
+          </div>
+        </div>
+        <dialog id="raw" aria-labelledby="dialogTitle">
+          <div class="bar">
+            <h3 id="dialogTitle">Graph snapshot</h3>
+            <button id="close">Close ×</button>
+          </div>
+          <p>
+            From <code>graphFromRows()</code> at inspection time, with the current delivery and dependency
+            status.
+          </p>
+          <pre id="snapshot" tabindex="0"></pre>
+        </dialog>
+        <div class="reading">
+          <div>
+            <h3>Two different decisions</h3>
+            <p>
+              The first experiment used a compiled plan. Koota tags decided <em>which</em> inputs the world
+              needed. In this experiment Stream reads the dependency graph from a Loro tree. The loader checks
+              that the inputs for a new revision are ready. Both experiments leave the moment of activation to
+              the host.
+            </p>
+            <p>
+              Loro stores the feature descriptions and links. The asset bytes live separately. This page uses
+              an in-memory object store so you can interrupt delivery without slowing your network.
+            </p>
+          </div>
+          <div>
+            <h3>What the reader sees</h3>
+            <p>
+              The reader holds one live selection for the print. Preparing a candidate leaves the current
+              value visible. A successful commit advances that selection to the prepared result. The letters
+              are labels for this example. Inspect the graph to see the actual revisions.
+            </p>
+            <p>
+              <a href="https://github.com/thejustinwalsh/stream/blob/main/site/runtime.mjs"
+                >Read the delivery code ↗</a
+              >
+            </p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer class="page">
+      <div><strong>Stream</strong> · MIT · Experimental research</div>
+      <div>
+        <a href="https://github.com/thejustinwalsh/stream/blob/main/docs/authoring.md">Authoring guide ↗</a
+        ><a href="https://github.com/thejustinwalsh/stream">Source ↗</a>
+      </div>
+    </footer>
+    <script type="module">
+      import('./main.mjs').catch(() => {
+        const box = document.querySelector('#error')
+        box.hidden = false
+        box.textContent = 'The interactive module could not load. Reload this page to try again.'
+      })
+    </script>
+  </body>
+</html>

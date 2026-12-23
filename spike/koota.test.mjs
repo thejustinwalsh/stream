@@ -17,10 +17,10 @@ import {
   Window,
 } from '@automata-pinata/stream'
 import { compile } from './index.mjs'
-import { racing, Race, Player, SnowTrail } from './examples/traits.mjs'
-import winter from './examples/winter.mjs'
-import summer from './examples/summer.mjs'
-import { play } from '../examples/traits.ts'
+import { dashboard, Chart, Panel, Highlight } from './examples/traits.mjs'
+import scrolling from './examples/scrolling.mjs'
+import basic from './examples/basic.mjs'
+import { loadChart } from '../examples/traits.ts'
 import { compileGraph } from './compiler.mjs'
 import { openRelease, publish } from './cli.mjs'
 
@@ -29,32 +29,32 @@ async function source(features) {
   return { plan, read: (hash) => blobs.get(hash) }
 }
 
-const warm = await source(summer)
-const cold = await source(winter)
+const initial = await source(basic)
+const updated = await source(scrolling)
 const decode = {
-  race: ({ json }) => json('deck'),
-  snow: ({ json }) => json('flake'),
+  chart: ({ json }) => json('series'),
+  highlight: ({ json }) => json('ink'),
 }
 
-test('static publications advance once and reject stale updates while a newer heat is loading', async (t) => {
+test('static publications advance once and reject stale updates while a newer chart is loading', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'stream-static-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const first = await compile(summer)
-  const second = await compile(winter)
+  const first = await compile(basic)
+  const second = await compile(scrolling)
   assert.equal((await publish(root, first)).sequence, 1)
   const a = await openRelease(root)
   assert.deepEqual(await publish(root, first), a.head)
   const world = isolated()
   const failures = []
-  const session = await racing.connect(world, a, decode, { onFailure: (event) => failures.push(event) })
+  const session = await dashboard.connect(world, a, decode, { onFailure: (event) => failures.push(event) })
   t.after(async () => {
     await session.dispose()
     world.destroy()
   })
-  world.add(Needs(Race))
+  world.add(Needs(Chart))
   await session.ready()
   session.nextHeat()
-  const previous = world.get(Race)
+  const previous = world.get(Chart)
   assert.equal(previous.center, 0)
   assert.equal((await publish(root, second)).sequence, 2)
   const b = await openRelease(root)
@@ -73,54 +73,54 @@ test('static publications advance once and reject stale updates while a newer he
   b.plan.groups.length = 0
   await assert.rejects(session.update(a), /Stale or conflicting/)
   await assert.rejects(session.update({ ...a, head: { ...a.head, sequence: 2 } }), /Stale or conflicting/)
-  await assert.rejects(session.update(warm), /Stale or conflicting/)
+  await assert.rejects(session.update(initial), /Stale or conflicting/)
   assert.deepEqual(failures, Array(3).fill({ stage: 'head', code: 'invalid' }))
-  assert.equal(world.get(Race), previous)
+  assert.equal(world.get(Chart), previous)
   gate.resolve()
   await installing
   session.nextHeat()
-  const latest = world.get(Race)
+  const latest = world.get(Chart)
   assert.equal(latest.center, -10)
   const retry = await openRelease(root)
   await session.update(retry)
   assert.deepEqual(session.nextHeat(), [])
-  assert.equal(world.get(Race), latest)
+  assert.equal(world.get(Chart), latest)
   await assert.rejects(session.update({ ...retry, plan: a.plan }), /revision mismatch/)
   await assert.rejects(
     session.update({ ...retry, head: { ...retry.head, hash: a.head.hash } }),
     /conflicting/,
   )
-  assert.equal(world.get(Race), latest)
+  assert.equal(world.get(Chart), latest)
   // An intentional rollback is a fresh publication.
   assert.equal((await publish(root, first)).sequence, 3)
   const rollback = await openRelease(root)
   await assert.rejects(session.update({ ...rollback, read: () => Uint8Array.of(0) }), /verification/)
   await assert.rejects(session.update(retry), /Stale or conflicting/)
-  assert.equal(world.get(Race), latest)
+  assert.equal(world.get(Chart), latest)
   await session.update(rollback)
   session.nextHeat()
-  assert.equal(world.get(Race).center, 0)
+  assert.equal(world.get(Chart).center, 0)
 })
 
 test('a restored plan alone has no publication order until its first valid head', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'stream-restore-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  await publish(root, await compile(summer))
+  await publish(root, await compile(basic))
   const first = await openRelease(root)
-  await publish(root, await compile(winter))
+  await publish(root, await compile(scrolling))
   const newest = await openRelease(root)
   const world = isolated()
   // Retaining the plan but omitting the head discards the host's sequence.
   const restored = { plan: newest.plan, read: newest.read }
-  const session = await racing.connect(world, restored, decode)
+  const session = await dashboard.connect(world, restored, decode)
   t.after(async () => {
     await session.dispose()
     world.destroy()
   })
-  world.add(Needs(Race))
+  world.add(Needs(Chart))
   await session.ready()
   session.nextHeat()
-  assert.equal(world.get(Race).center, -10)
+  assert.equal(world.get(Chart).center, -10)
   await assert.rejects(session.update({ ...first, plan: newest.plan }), /revision mismatch/)
   await assert.rejects(
     session.update({ ...first, head: { ...first.head, sequence: 0 } }),
@@ -128,25 +128,25 @@ test('a restored plan alone has no publication order until its first valid head'
   )
   await session.update(first)
   session.nextHeat()
-  assert.equal(world.get(Race).center, 0)
+  assert.equal(world.get(Chart).center, 0)
   await assert.rejects(session.update(restored), /Stale or conflicting/)
   await session.update(newest)
   session.nextHeat()
   await assert.rejects(session.update(first), /Stale or conflicting/)
-  assert.equal(world.get(Race).center, -10)
+  assert.equal(world.get(Chart).center, -10)
 })
 
 test('legacy static heads upgrade on publication and invalid sequences fail closed', async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'stream-legacy-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const first = await compile(summer)
+  const first = await compile(basic)
   const { hash, revision } = await publish(root, first)
   const write = (sequence) =>
     writeFile(join(root, 'head.json'), JSON.stringify({ schema: 1, hash, revision, sequence }))
   await write()
   const legacy = await openRelease(root)
   const world = isolated()
-  const session = await racing.connect(world, legacy, decode)
+  const session = await dashboard.connect(world, legacy, decode)
   t.after(async () => {
     await session.dispose()
     world.destroy()
@@ -161,7 +161,7 @@ test('legacy static heads upgrade on publication and invalid sequences fail clos
     await assert.rejects(publish(root, first), /Invalid Stream head/)
   }
   await write(Number.MAX_SAFE_INTEGER)
-  await assert.rejects(publish(root, await compile(winter)), /Invalid Stream head/)
+  await assert.rejects(publish(root, await compile(scrolling)), /Invalid Stream head/)
   assert.equal((await openRelease(root)).head.hash, hash)
 })
 
@@ -173,77 +173,77 @@ for (const create of [createWorld, isolated]) {
     async (t) => {
       const world = create()
       t.after(() => world.destroy())
-      const { plan, blobs } = await compileGraph(new URL('../examples/heat.stream.ts', import.meta.url))
-      assert.equal(plan.speed.keepPercent, 90)
-      assert.deepEqual(await play(world, { plan, read: (hash) => blobs.get(hash) }), {
-        laps: 3,
-        color: 'mint',
+      const { plan, blobs } = await compileGraph(new URL('../examples/chart.stream.ts', import.meta.url))
+      assert.deepEqual(plan.groups.find((group) => group.id === 'Chart').requires, ['Layout'])
+      assert.deepEqual(await loadChart(world, { plan, read: (hash) => blobs.get(hash) }), {
+        columns: 3,
+        color: 'teal',
       })
     },
   )
 }
 
-test('existing, world and entity demand share one lease and the last exit releases it at a heat', async (t) => {
+test('existing, world and entity demand share one lease and the last exit releases it on refresh', async (t) => {
   const world = isolated()
   t.after(() => world.destroy())
-  const pilot = world.spawn(Player, Needs(Race))
+  const panel = world.spawn(Panel, Needs(Chart))
   const retired = []
   let reads = 0
-  const content = await racing.connect(
+  const content = await dashboard.connect(
     world,
     {
-      ...warm,
+      ...initial,
       read(hash) {
         reads++
-        return warm.read(hash)
+        return initial.read(hash)
       },
     },
     decode,
     { retire: (type, data) => retired.push([type, data]) },
   )
   t.after(() => content.dispose())
-  await assert.rejects(racing.connect(world, warm, decode), /already connected/)
-  world.add(Needs(Race))
-  const extra = world.spawn(Needs(Race))
+  await assert.rejects(dashboard.connect(world, initial, decode), /already connected/)
+  world.add(Needs(Chart))
+  const extra = world.spawn(Needs(Chart))
   await content.ready()
-  assert.equal(world.has(Race), false)
+  assert.equal(world.has(Chart), false)
   content.nextHeat()
-  const current = world.get(Race)
+  const current = world.get(Chart)
   assert.equal(current.center, 0)
   let seen
-  world.query(Player, Read(Global(Race))).each((race) => {
-    seen = race
+  world.query(Panel, Read(Global(Chart))).each((chart) => {
+    seen = chart
   })
   assert.equal(seen, current)
-  world.remove(Needs(Race))
-  world.destroy(pilot)
+  world.remove(Needs(Chart))
+  world.destroy(panel)
   content.nextHeat()
-  assert.equal(world.get(Race), current)
-  world.remove(extra, Needs(Race))
+  assert.equal(world.get(Chart), current)
+  world.remove(extra, Needs(Chart))
   content.nextFrame()
-  assert.equal(world.get(Race), current)
+  assert.equal(world.get(Chart), current)
   content.nextHeat()
-  assert.equal(world.has(Race), false)
+  assert.equal(world.has(Chart), false)
   await content.dispose()
-  assert.deepEqual(retired, [[Race, current]])
+  assert.deepEqual(retired, [[Chart, current]])
   assert.equal(reads, 2)
   assert.equal(content.stats().bytes, 0)
 })
 
-test('two independent effect traits follow query membership and preserve game-owned overrides', async (t) => {
-  const Medal = trait(),
-    Streak = trait()
-  const schema = defineStream({ Race: Medal, Streak, Player, SnowTrail })
+test('two independent effect traits follow query membership and preserve host-owned overrides', async (t) => {
+  const Legend = trait(),
+    Border = trait()
+  const schema = defineStream({ Chart: Legend, Border, Panel, Highlight })
   const { feature } = schema
   const world = isolated()
-  const original = world.spawn(Player, SnowTrail({ color: 'gold' }))
-  const pilot = world.spawn(Player, Needs(Medal))
+  const original = world.spawn(Panel, Highlight({ color: 'gold' }))
+  const panel = world.spawn(Panel, Needs(Legend))
   const assets = await source([
-    feature(Medal),
-    feature(Streak, Alongside(Medal), On(Player)),
-    feature(SnowTrail, Alongside(Medal), On(Player)),
+    feature(Legend),
+    feature(Border, Alongside(Legend), On(Panel)),
+    feature(Highlight, Alongside(Legend), On(Panel)),
   ])
-  const content = await schema.connect(world, assets, { SnowTrail: () => ({ color: 'blue' }) })
+  const content = await schema.connect(world, assets, { Highlight: () => ({ color: 'blue' }) })
   t.after(async () => {
     await content.dispose()
     world.destroy()
@@ -252,75 +252,75 @@ test('two independent effect traits follow query membership and preserve game-ow
   await content.settled()
   content.nextFrame()
   content.nextHeat()
-  assert.ok(world.has(Medal))
-  assert.ok(world.has(pilot, Streak))
-  assert.equal(world.get(original, SnowTrail).color, 'gold')
-  assert.equal(world.get(pilot, SnowTrail).color, 'blue')
-  world.remove(pilot, Player)
-  assert.equal(world.has(pilot, Streak), false)
-  assert.equal(world.has(pilot, SnowTrail), false)
-  world.add(pilot, Player)
-  assert.equal(world.get(pilot, SnowTrail).color, 'blue')
-  world.remove(pilot, SnowTrail)
-  world.add(pilot, SnowTrail({ color: 'pink' }))
-  world.remove(pilot, Needs(Medal))
+  assert.ok(world.has(Legend))
+  assert.ok(world.has(panel, Border))
+  assert.equal(world.get(original, Highlight).color, 'gold')
+  assert.equal(world.get(panel, Highlight).color, 'blue')
+  world.remove(panel, Panel)
+  assert.equal(world.has(panel, Border), false)
+  assert.equal(world.has(panel, Highlight), false)
+  world.add(panel, Panel)
+  assert.equal(world.get(panel, Highlight).color, 'blue')
+  world.remove(panel, Highlight)
+  world.add(panel, Highlight({ color: 'pink' }))
+  world.remove(panel, Needs(Legend))
   content.nextFrame()
-  assert.equal(world.has(pilot, Streak), false)
-  assert.equal(world.get(pilot, SnowTrail).color, 'pink')
-  assert.equal(world.get(original, SnowTrail).color, 'gold')
+  assert.equal(world.has(panel, Border), false)
+  assert.equal(world.get(panel, Highlight).color, 'pink')
+  assert.equal(world.get(original, Highlight).color, 'gold')
 })
 
 test('a request can predate a release and an existing singleton keeps ownership', async (t) => {
   const world = isolated()
-  const content = await racing.connect(world, await source([]), decode)
+  const content = await dashboard.connect(world, await source([]), decode)
   t.after(async () => {
     await content.dispose()
     world.destroy()
   })
-  world.add(Needs(Race))
+  world.add(Needs(Chart))
   await content.ready()
   content.nextHeat()
-  assert.equal(world.has(Race), false)
-  world.add(Race({ center: 1 }))
-  await content.update(warm)
+  assert.equal(world.has(Chart), false)
+  world.add(Chart({ center: 1 }))
+  await content.update(initial)
   content.nextHeat()
-  assert.equal(world.get(Race).center, 1)
-  world.remove(Race)
+  assert.equal(world.get(Chart).center, 1)
+  world.remove(Chart)
   content.nextHeat()
-  assert.equal(world.get(Race).center, 0)
-  world.remove(Race)
-  world.add(Race({ center: 2 }))
+  assert.equal(world.get(Chart).center, 0)
+  world.remove(Chart)
+  world.add(Chart({ center: 2 }))
   await content.dispose()
-  assert.equal(world.get(Race).center, 2)
+  assert.equal(world.get(Chart).center, 2)
 })
 
 test('two isolated worlds can share traits and entity numbers while holding distinct releases', async (t) => {
   const left = isolated(),
     right = isolated()
-  const a = await racing.connect(left, warm, decode)
-  const b = await racing.connect(right, cold, decode)
+  const a = await dashboard.connect(left, initial, decode)
+  const b = await dashboard.connect(right, updated, decode)
   t.after(async () => {
     await a.dispose()
     await b.dispose()
     left.destroy()
     right.destroy()
   })
-  assert.equal(left.spawn(Player, Needs(Race)), right.spawn(Player, Needs(Race)))
+  assert.equal(left.spawn(Panel, Needs(Chart)), right.spawn(Panel, Needs(Chart)))
   await Promise.all([a.ready(), b.ready()])
   a.nextHeat()
   b.nextHeat()
-  assert.equal(left.get(Race).center, 0)
-  assert.equal(right.get(Race).center, -10)
+  assert.equal(left.get(Chart).center, 0)
+  assert.equal(right.get(Chart).center, -10)
   left.reset()
   await turn()
   assert.equal(a.stats().bytes, 0)
-  assert.equal(right.get(Race).center, -10)
-  const fresh = await racing.connect(left, cold, decode)
+  assert.equal(right.get(Chart).center, -10)
+  const fresh = await dashboard.connect(left, updated, decode)
   await a.dispose()
-  left.add(Needs(Race))
+  left.add(Needs(Chart))
   await fresh.ready()
   fresh.nextHeat()
-  assert.equal(left.get(Race).center, -10)
+  assert.equal(left.get(Chart).center, -10)
   await fresh.dispose()
 })
 

@@ -1,32 +1,24 @@
-// A navigation lifetime belongs to the component, including its final unmount.
 import assert from 'node:assert/strict'
 import { stream } from '@automata-pinata/stream'
 
-const panels = await stream({
-  async prepare(revision) {
-    return { title: revision === 'winter' ? 'Sleigh Garage' : 'Garage' }
-  },
-})
+const pages = await stream({ prepare: async (title) => ({ title }) })
 
-async function openGarage(revision: string, signal: AbortSignal) {
-  const route = panels.view({ signal })
-  try {
-    if (!(await route.prepare('shop', revision)) || signal.aborted) return
-    route.commit()
-    if (route.revision('shop') === revision) return route.get('shop')
-  } catch (error) {
-    route.dispose()
-    throw error
-  }
-  route.dispose()
+async function openChart(signal: AbortSignal) {
+  const route = pages.view({ signal })
+  if (!(await route.prepare('chart', 'Monthly totals')) || signal.aborted) return
+  route.commit()
+  return route.get('chart')
 }
 
 const first = new AbortController()
-const abandoned = openGarage('winter', first.signal)
-first.abort()
-const next = new AbortController()
-assert.equal(await abandoned, undefined)
-assert.equal((await openGarage('winter', next.signal))?.title, 'Sleigh Garage')
-next.abort()
-await panels.dispose()
-console.log('Route prepared and committed with no animation loop')
+const second = new AbortController()
+try {
+  const pending = openChart(first.signal)
+  first.abort() // The reader left before the page was ready.
+  assert.equal(await pending, undefined)
+  assert.equal((await openChart(second.signal))?.title, 'Monthly totals')
+  console.log('Only the second visit opened the chart.')
+} finally {
+  second.abort()
+  await pages.dispose()
+}

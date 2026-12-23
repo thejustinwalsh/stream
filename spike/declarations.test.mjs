@@ -27,7 +27,7 @@ import {
   surface,
 } from './index.mjs'
 
-const deck = new URL('./examples/winter-deck.json', import.meta.url)
+const deck = new URL('./examples/scrolling-series.json', import.meta.url)
 const pixels = Uint8Array.of(1, 2, 3)
 
 function features() {

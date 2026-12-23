@@ -1,78 +1,113 @@
 # Stream
 
+**Stream loads features for a running [Koota](https://github.com/pmndrs/koota) world.** Spawn an entity with `Needs(Glow)` and Stream follows the dependencies, loads the palette and adds `Glow` to every particle at a frame boundary. When the last emitter disappears, Stream removes the traits it added. Your particle system keeps running.
+
+[Try it in the browser](https://tjw.dev/stream/) · [Run the example](#run-it-locally) · [Authoring](docs/authoring.md) · [API](docs/api.md)
+
 > [!WARNING]
-> **Experimental research.** The API and file formats can change without notice. This repository may disappear at any time. If you build on it, keep a fork and pin the commit you tested.
+> **Experimental research.** APIs and file formats may change without notice. This repository may disappear at any time. Keep a fork and pin the commit you tested.
 
-Stream explores how to update a running game built with [Koota](https://github.com/pmndrs/koota). Imagine shipping a new road while a race is in progress. Stream can prepare the replacement in the background. The game decides when it is safe to switch.
+[![Two Koota emitters share a palette, with 12 particles matching Glow. Open the live demo.](docs/koota.jpg)](https://tjw.dev/stream/)
 
-## Try it with Koota
+## Who owns the glow?
 
-Use Node.js 26, npm and a Rust toolchain supporting the 2024 edition.
+Two emitters share a palette. One goes away while the other is still on screen. Which emitter should load the palette? Which should turn off the glow? What happens to particles born halfway through the effect?
+
+Koota tracks which entities have which traits. Stream watches demand across the world and manages the lifetime of a feature and its dependencies. Your code decides what the effect does.
+
+### 1. Declare the feature with Koota traits
+
+[examples/glow.stream.ts](examples/glow.stream.ts)
+
+```ts
+'use stream'
+
+import { trait } from 'koota'
+import { Asset, defineStream, NextFrame, On, Requires } from '@automata-pinata/stream'
+
+export const Particle = trait({ age: 0 }) // 0 at birth, 1 at the end of its life
+export const Glow = trait({ from: 0, to: 0, hue: 0 })
+const Palette = trait()
+export const sparks = defineStream({ Particle, Glow, Palette })
+
+export default [
+  sparks.feature(Glow, Requires(Palette), On(Particle)),
+  sparks.feature(Palette, NextFrame, Asset({ id: 'hues', source: Uint8Array.of(30, 210) })),
+]
+```
+
+`Requires(Palette)` tells the loader which inputs to prepare. `On(Particle)` tells it which entities to update, including particles spawned later. `On` applies at a frame boundary, so the palette declares `NextFrame` too. Here the palette is two hue values. An asset can also point to a file at build time.
+
+### 2. Connect the graph to your world
+
+[examples/emitters.ts](examples/emitters.ts) runs the compiler and application together so you can try this without a server. The compiler checks the declaration and produces a plan and a map of objects keyed by content hash. The reader supplies bytes when Stream needs them. The decoder turns verified bytes into the initial value of the Koota trait.
+
+```ts
+import { createWorld } from 'koota'
+import { Needs } from '@automata-pinata/stream'
+import { compileGraph } from '@automata-pinata/stream/compiler'
+import { Glow, Particle, sparks } from './glow.stream.ts'
+
+const world = createWorld()
+const glowing = world.query(Particle, Glow)
+const { plan, blobs } = await compileGraph(new URL('./glow.stream.ts', import.meta.url))
+const session = await sparks.connect(world, { plan, read: (hash) => blobs.get(hash)! }, {
+  Glow(assets) {
+    const [from, to] = assets.bytes('hues')
+    return { from, to, hue: from }
+  },
+})
+```
+
+### 3. Let a normal Koota query drive the effect
+
+```ts
+const older = world.spawn(Particle({ age: 0.75 }))
+const emitter = world.spawn(Needs(Glow))
+
+await session.ready()  // Preparation has finished. No particle has Glow yet.
+session.nextFrame()    // Apply the prepared change to the world.
+
+const younger = world.spawn(Particle({ age: 0.25 }))
+glowing.each((particle, glow) => {
+  glow.hue = glow.from + (glow.to - glow.from) * particle.age
+})
+
+console.log(older.get(Glow)?.hue, younger.get(Glow)?.hue) // 165 75
+
+emitter.destroy()      // The last request for Glow is gone.
+await session.ready()
+session.nextFrame()
+console.log(glowing.length, world.query(Particle).length) // 0 2
+
+await session.dispose()
+world.destroy()
+```
+
+The example waits explicitly to show each step. In a game loop, call `session.nextFrame()` at the start of a frame, then run your systems synchronously. A pending replacement can keep loading while the old effect runs. In the browser experiment, add a second emitter before destroying the first. The query still matches both particles until the last emitter goes away.
+
+## How updates reach a running app
+
+- **Build** — Compile the graph once and publish the plan and immutable objects. In the example the objects stay in memory. In the browser, pass `await openRelease('/content/sparks/')` from the Stream package to `sparks.connect()` in place of the in-memory release. See [publishing a plan](docs/authoring.md#install-a-static-plan-in-koota).
+- **Prepare** — Call `session.update(release)` with the new release. Demand selects the required dependencies. Stream checks the bytes before passing them to the decoder. A failed download keeps the previous working binding while it remains eligible. [Exercise a failed delivery](https://tjw.dev/stream/#delivery).
+- **Activate** — The host calls `nextFrame()` or `nextHeat()` at a safe point. The host still owns rendering, simulation, error handling and release policy. A throwing Koota listener can interrupt a change. See [session behavior](docs/authoring.md#own-the-session).
+- **Edit the graph itself** — The [Loro tree API](docs/api.md) supports incremental graph changes and live selections. The Koota example above uses a compiled plan. The interactive article shows both paths separately.
+
+## Run it locally
+
+Use Node.js 26, npm and a Rust toolchain supporting the 2024 edition. This is a source checkout with a pinned Koota canary. There is no npm release.
 
 ```sh
+git clone https://github.com/thejustinwalsh/stream.git
+cd stream
 rustup target add wasm32-unknown-unknown
 npm ci
 npm run build
-node examples/koota.ts
+node examples/emitters.ts
+npm run site:serve
 ```
 
-In the [runnable example](examples/koota.ts), a Koota query tracks pilots. The first attempt to swap roads fails because a pilot is on the old road. The second fails because a different pilot is inside the new road’s footprint. Once both areas are clear, the next commit replaces the road.
-
-```ts
-const resources = await stream({ prepare: road })
-const flight = resources.view({
-  canSwap: (_, current, next) => !occupied(current) && (next === undefined || !occupied(next)),
-})
-```
-
-The example keeps two road descriptions in memory. For a distributed release, Stream can use a Loro tree to describe features, dependencies and references to immutable objects. A compiler handles a restricted set of TypeScript declarations. The host provides storage, rendering, networking and the policy for accepting a release.
-
-The SDK is ESM and embeds a small Rust/Wasm kernel. This checkout pins the Koota canary it tests against. React and React Three Fiber are optional. See [authoring with traits](docs/authoring.md), [live reads](docs/live.md) and [verification](TESTING.md).
-
-## Replace one rule locally
-
-Save this example as `demo.mjs` in the built package directory, or in an application with the package installed. Run `node demo.mjs`. All content stays in memory.
-
-```js
-import { buildTree, connectTree, createTree, view } from '@automata-pinata/stream'
-
-const tree = createTree()
-function setLaps(laps) {
-  buildTree(tree, [
-    {
-      id: 'race',
-      variants: [{ capability: 'race.v1', data: { laps } }],
-    },
-  ])
-}
-
-setLaps(3)
-const race = view({ rules: 'race' })
-const connection = await connectTree(tree, {
-  operations: { 'race.v1': ({ data }) => data },
-  async read() {
-    throw Error('This example has no external assets')
-  },
-})
-
-try {
-  const live = await connection.request(race)
-  console.log(live.read().rules.laps) // 3
-
-  setLaps(5)
-  if (!(await connection.prepare(race))) throw Error('Preparation superseded')
-  console.log(live.read().rules.laps) // 3
-
-  // The host has reached the start of the next race.
-  if (!connection.commit()) throw Error('Admission refused')
-  console.log(live.read().rules.laps) // 5
-} finally {
-  await connection.dispose()
-  tree.dispose()
-}
-```
-
-The first `request` on a fresh connection attempts admission automatically. Use `prepare` **before** `request` when even the first install needs an explicit approval. Keep the same selection object to update an existing handle. A selection includes every required parent, dependency and asset, even when the UI only reads one field.
+Open [localhost:4173](http://127.0.0.1:4173/) for the interactive article. For the full verification suite see [Testing](TESTING.md).
 
 ## Choose an integration
 
@@ -84,7 +119,7 @@ The first `request` on a fresh connection attempts admission automatically. Use 
 | Demand a static plan through Koota traits                           | [Koota declarations and installation](docs/authoring.md#install-a-static-plan-in-koota) |
 | Compile a checked integer rule or bundle trusted JavaScript         | [Authoring and compilation](docs/authoring.md)                                          |
 | Publish updates, decode assets, agree on a round or inspect a graph | [Public API reference](docs/api.md)                                                     |
-| Manage independent revision slots with an occupancy veto            | [Low-level handoff](docs/api.md#independent-resource-slots)                             |
+| Delay a resource change while a user is editing                     | [Low-level handoff](docs/api.md#independent-resource-slots)                             |
 
 ## Package entry points
 

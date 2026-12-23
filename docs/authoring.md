@@ -13,36 +13,36 @@ A static plan installs resources through Koota. A tree release uses a versioned 
 
 ## Install a static plan in Koota
 
-Use stable feature names and share the same trait identities between the declaration and the host. The package root re-exports Koota. Save the following as `heat.stream.ts`.
+A panel requests a chart. The chart needs a layout that supplies its column count. An optional accent can arrive separately. Save the declaration as `chart.stream.ts`.
 
 ```ts
 'use stream'
-import { Alongside, On, Requires, Surface, defineStream, required, trait } from '@automata-pinata/stream'
+import { Alongside, Asset, On, Requires, defineStream, required, trait } from '@automata-pinata/stream'
 
-export const game = defineStream({
-  Pilot: trait(),
-  Race: trait(required<{ laps: number }>()),
-  Ice: trait(),
-  Trail: trait({ color: '' }),
+export const dashboard = defineStream({
+  Panel: trait(),
+  Chart: trait(required<{ columns: number }>()),
+  Layout: trait(),
+  Accent: trait({ color: '' }),
 })
 
 export default [
-  game.feature(game.Race, Requires(game.Ice)),
-  game.feature(game.Ice, Surface({ keepPercent: 90 })),
-  game.feature(game.Trail, Alongside(game.Race), On(game.Pilot)),
+  dashboard.feature(dashboard.Chart, Requires(dashboard.Layout)),
+  dashboard.feature(dashboard.Layout, Asset({ id: 'columns', source: Uint8Array.of(3) })),
+  dashboard.feature(dashboard.Accent, Alongside(dashboard.Chart), On(dashboard.Panel)),
 ]
 ```
 
-For an in-memory run, save the following host as `play.ts` alongside the declaration. Run `node play.ts` with Node.js 26. The publisher compiles the source. This small example also imports its own **trusted** declaration for the shared traits. An application that separates publishing from gameplay can keep just the traits and registry in a shared module.
+Save this host as `show.ts` beside the declaration and run `node show.ts` with Node.js 26. This local example imports its own trusted declaration to share Koota trait identities. A separate publisher and host can share a module containing only the traits and registry.
 
 ```ts
 import { createWorld, Needs } from '@automata-pinata/stream'
 import { compileGraph } from '@automata-pinata/stream/compiler'
-import { game } from './heat.stream.ts'
+import { dashboard } from './chart.stream.ts'
 
-const { plan, blobs } = await compileGraph(new URL('./heat.stream.ts', import.meta.url))
+const { plan, blobs } = await compileGraph(new URL('./chart.stream.ts', import.meta.url))
 const world = createWorld()
-const session = await game.connect(
+const session = await dashboard.connect(
   world,
   {
     plan,
@@ -53,22 +53,25 @@ const session = await game.connect(
     },
   },
   {
-    Race: () => ({ laps: 3 }),
-    Trail: () => ({ color: 'mint' }),
+    Chart: (assets) => ({ columns: assets.bytes('columns')[0] }),
+    Accent: () => ({ color: 'teal' }),
   },
 )
 
 try {
-  const pilot = world.spawn(game.Pilot, Needs(game.Race))
+  const panel = world.spawn(dashboard.Panel, Needs(dashboard.Chart))
   await session.ready()
+  await session.settled() // Wait for the optional accent, too.
   session.nextHeat()
   session.nextFrame()
-  console.log(world.get(game.Race)?.laps, world.get(pilot, game.Trail)?.color) // 3 mint
+  console.log(world.get(dashboard.Chart)?.columns, world.get(panel, dashboard.Accent)?.color) // 3 teal
 } finally {
   await session.dispose()
   world.destroy()
 }
 ```
+
+The host calls `nextHeat()` when it can replace the chart and layout together. It calls `nextFrame()` to apply the accent to each panel. Waiting for `settled()` makes this sample predictable. A live dashboard can display the chart as soon as it is ready.
 
 A `Needs(T)` tag on the world or an entity creates demand. Removing the last tag withdraws demand. A required group supplies its inputs to the requested resource. Request the dependency independently if you also need its own world trait. The loader counts demand separately in each connected world.
 
@@ -77,21 +80,21 @@ A `Needs(T)` tag on the world or an entity creates demand. Removing the last tag
 | `Requires(T)`                                     | Includes a mandatory dependency and its prerequisites. Required activation windows must intersect.                   |
 | `Asset({ id, source, type? })`                    | Accepts bytes or a local file URL at build time. The release stores descriptors and immutable objects.               |
 | `Window({ start?, end? })`                        | Uses UTC epoch milliseconds with an inclusive start and exclusive end. Supply at least one bound.                    |
-| `NextFrame`                                       | Uses the next frame boundary. The default boundary is the next heat.                                                 |
-| `Alongside(T)`                                    | Requests optional presentation with T at a frame boundary. Failure of the optional resource can leave T active.      |
+| `NextFrame`                                       | Uses the next frame boundary. The default is `nextHeat()`.                                                 |
+| `Alongside(T)`                                    | Loads optional presentation on a frame when T is requested. T must use the default `nextHeat` boundary.      |
 | `On(T)`                                           | Attaches to current and future matching entities. Withdraws owned traits on exit and preserves existing overrides.   |
-| `Impulse({ amount })`, `Surface({ keepPercent })` | Contribute integer values in 0–1600 and 0–100 respectively to the built-in speed rule. The host runs its simulation. |
+| `Impulse({ amount })`, `Surface({ keepPercent })` | Contribute integer values in 0–1600 and 0–100 respectively to the built-in speed rule. |
 
 ### Own the session
 
-`await game.connect(world, release, decoders?, options?)` binds one registry to a world. Each decoder receives the verified asset inputs and an abort signal. Return a trait record or a promise for one. Tag traits can omit the decoder. Use `assets.bytes(id, group?)`, `json`, `prepared` or `retainPrepared`. Pass the group name for ambiguous asset IDs. Release retained values when their last reader stops.
+`await dashboard.connect(world, release, decoders?, options?)` binds one registry to a world. Each decoder receives the verified asset inputs and an abort signal. Return a trait record or a promise for one. Tag traits can omit the decoder. Use `assets.bytes(id, group?)`, `json`, `prepared` or `retainPrepared`. Pass the group name for ambiguous asset IDs. Release retained values when their last reader stops.
 
 - `ready()` returns the latest demand synchronization promise. `settled()` observes outstanding jobs. `update(release)` switches the desired plan and `sync()` reevaluates demand. Pass `auto: false` when the host schedules synchronization itself.
 - `nextFrame()` and `nextHeat()` publish at their respective boundaries and return change records. A synchronous `canActivate(type, plan, time)` can withhold a candidate. A thrown Koota listener can interrupt publication after some writes. Fix the listener and retry that boundary before retiring borrowed values. The successful retry returns the previously unreported changes.
 - `stats()` reports object usage. The budget reserves space for directly watchable assets before optional art. Shared digests count once. Allow space for a replacement while its predecessor is still borrowed. Skipped optional art reports a `plan` failure with code `budget` and `optional: true`.
 - `await session.dispose()` withdraws owned traits and retires resources. An optional `retire(type, value)` can await host cleanup. If a listener interrupts withdrawal, correct it and retry disposal before destroying the world.
 
-For a browser, `await openRelease('/content/heat/')` reads the static head and pins one verified plan. Inspect `release.head.sequence` for the publication number. Pass the entire release to `await session.update(release)` to follow a change.
+For a browser, `await openRelease('/content/chart/')` reads the static head and pins one verified plan. Inspect `release.head.sequence` for the publication number. Pass the entire release to `await session.update(release)` to follow a change.
 
 Use a single writer and keep the same output directory for successive `stream build` calls. A new static head receives a positive `sequence`, starting at 1. Repeating a build of the current plan keeps the sequence. To roll back intentionally, publish the earlier plan again so it receives a higher sequence.
 
@@ -101,13 +104,13 @@ The host orders in-memory releases that omit the head. A plan revision identifie
 
 ## Keep trait identities across builds
 
-`defineStream({ Race, Pilot })` keeps the original Koota objects. The frozen result exposes `game.Race === Race`, and `game.id(Race)` returns the wire ID `Race`. The compiler accepts direct trait reads like `Requires(game.Pilot)`. Creation order, Koota's numeric IDs and minified function names have no effect on IDs.
+`defineStream({ Chart, Layout })` keeps the original Koota objects. The frozen result exposes `dashboard.Chart === Chart`, and `dashboard.id(Chart)` returns the wire ID `Chart`. The compiler accepts direct trait reads like `Requires(dashboard.Layout)`. Creation order, Koota's numeric IDs and minified function names have no effect on IDs.
 
-Local member names also select decoders. The frozen `game.traits` table maps wire IDs to traits for `connectTree`. Save `game.ids` as JSON to review the local names and their release IDs when changing a published registry.
+Local member names also select decoders. The frozen `dashboard.traits` table maps wire IDs to traits for `connectTree`. Save `dashboard.ids` as JSON to review the local names and their release IDs when changing a published registry.
 
-- A shared scope such as `{ scope: 'heat' }` generates `heat.Race`. Choose separate scopes for unrelated definitions in the same release.
-- To match existing lower-case releases, `{ kebab: ['mode', 'module'] }` maps `ModulePeerMotion` to `module.peer-motion`, `ModeRace` to `mode.race` and `RoadSkin` to `road-skin`. Each uppercase letter begins a word. An empty list simply kebab-cases every name.
-- A rename changes the generated ID. For a compatible rename, pin the previous ID with `defineStream({ Heat: Race }, { ids: { Heat: 'heat.Race' } })`. Pins override both naming options. Existing explicit bindings such as `defineStream({ 'heat.Race': Race })` still work.
+- A shared scope such as `{ scope: 'report' }` generates `report.Chart`. Choose separate scopes for unrelated definitions in the same release.
+- To match existing lower-case releases, `{ kebab: ['panel', 'module'] }` maps `ModuleDataSource` to `module.data-source`, `PanelChart` to `panel.chart` and `AxisLabel` to `axis-label`. Each uppercase letter begins a word. An empty list simply kebab-cases every name.
+- A rename changes the generated ID. For a compatible rename, pin the previous ID with `defineStream({ Plot: Chart }, { ids: { Plot: 'report.Chart' } })`. Pins override both naming options. Existing explicit bindings such as `defineStream({ 'report.Chart': Chart })` still work.
 - Avoid `feature`, `connect`, `traits`, `id`, `ids`, `then`, `constructor` and `prototype` as member names. Use a pin if a release needs one of those IDs. Duplicate wire IDs, duplicate bindings of one trait, and pins for absent members fail.
 
 ### Share dynamic traits
@@ -131,20 +134,20 @@ Typed numeric fields use the same precision for system outputs, dependent system
 
 ## Link separately built features
 
-Use `compileDependencies(path, { inputs? })` from `@automata-pinata/stream/compiler` when a publisher needs the edges from a Koota graph and supplies the referenced assets or modules separately. For example, save this as `routes.stream.ts`.
+Use `compileDependencies(path, { inputs? })` from `@automata-pinata/stream/compiler` when a publisher needs the edges from a Koota graph and supplies the referenced assets or modules separately. For example, save this as `panels.stream.ts`.
 
 ```ts
 'use stream'
 import { defineStream, Requires, trait } from '@automata-pinata/stream'
 
-const game = defineStream(
-  { ModeRace: trait(), ModulePhysics: trait() },
-  { kebab: ['mode', 'module'] },
+const dashboard = defineStream(
+  { PanelChart: trait(), ModuleDataSource: trait() },
+  { kebab: ['panel', 'module'] },
 )
-export default [game.feature(game.ModeRace, Requires(game.ModulePhysics))]
+export default [dashboard.feature(dashboard.PanelChart, Requires(dashboard.ModuleDataSource))]
 ```
 
-`compileDependencies('routes.stream.ts').get('mode.race')` returns `['module.physics']`. The result is a `Map<string, string[]>` in declaration order. Only `Requires` directives are allowed. Duplicate features, duplicate edges, cycles among declared features and unregistered traits fail compilation. The caller must resolve external IDs and check eligibility in the assembled release. Use `compileGraph` when the source must describe a complete static plan.
+`compileDependencies('panels.stream.ts').get('panel.chart')` returns `['module.data-source']`. The result is a `Map<string, string[]>` in declaration order. Only `Requires` directives are allowed. Duplicate features, duplicate edges, cycles among declared features and unregistered traits fail compilation. The caller must resolve external IDs and check eligibility in the assembled release. Use `compileGraph` when the source must describe a complete static plan.
 
 ## Compile a structured system
 
@@ -191,18 +194,18 @@ Keep the connection and the [instance owner](instances.md) alive across updates.
 
 ## Compile an integer effect
 
-Save the following as `boost.stream.ts`. The compiler checks the inline expression and captures its integer parameter. `Effect` belongs to the compiler’s declaration language. Supply the source file to the compiler.
+Save the following as `offset.stream.ts`. The compiler checks the inline expression and captures its integer parameter. `Effect` belongs to the compiler’s declaration language. Supply the source file to the compiler.
 
 ```ts
 'use stream'
 import { Effect, defineStream, trait } from '@automata-pinata/stream'
 
-const Boost = trait()
-const { feature } = defineStream({ boost: Boost })
+const Offset = trait()
+const { feature } = defineStream({ offset: Offset })
 
 export default [
   feature(
-    Boost,
+    Offset,
     Effect({
       parameter: 7,
       step: (value: number, tick: number, amount: number): number =>
@@ -218,55 +221,55 @@ Save the following as `run.mjs` beside the effect, then run `node run.mjs`.
 import { compileSystems } from '@automata-pinata/stream/compiler'
 import { buildTree, connectTree, createStepBuffer, createTree, integerSteps } from '@automata-pinata/stream'
 
-const { specs } = compileSystems(new URL('./boost.stream.ts', import.meta.url), { target: 'wasm' })
+const { specs } = compileSystems(new URL('./offset.stream.ts', import.meta.url), { target: 'wasm' })
 const tree = createTree()
 const { objects } = buildTree(tree, specs)
-const speed = createStepBuffer(3)
+const values = createStepBuffer(3)
 const rules = await connectTree(tree, {
   operations: integerSteps,
-  roots: ['boost'],
-  stepBuffer: speed,
+  roots: ['offset'],
+  stepBuffer: values,
   read: async (hash) => objects.get(hash),
 })
 
 try {
-  if (!(await rules.prepare(['boost']))) throw Error('Superseded')
+  if (!(await rules.prepare(['offset']))) throw Error('Superseded')
   if (!rules.commit()) throw Error('Rule unavailable')
-  speed.set([10, 20, 30])
+  values.set([10, 20, 30])
   rules.stepBatch(0)
-  console.log([...speed]) // [17, 27, 37]
+  console.log([...values]) // [17, 27, 37]
 } finally {
   await rules.dispose()
   tree.dispose()
 }
 ```
 
-`compileSystems(path, { target, inputs?, assetRoots? })` with the integer targets accepts one checked signed-i32 `Effect` per feature, optional `Requires`, `Asset` and `Window`, and a heat boundary. The asset ID `code` is reserved. Arbitrary callbacks, Koota queries and automatic column binding are outside this compiler.
+`compileSystems(path, { target, inputs?, assetRoots? })` with the integer targets accepts one checked signed-i32 `Effect` per feature, optional `Requires`, `Asset` and `Window`, and the `nextHeat` boundary. The asset ID `code` is reserved. Arbitrary callbacks, Koota queries and automatic column binding are outside this compiler.
 
 - `target: 'wasm'` generates `step.i32.v1` for the unnamed chain, in dependency order. Supply an `output` name on the effect to generate `step.i32.v2`. Each named output orders its steps by ascending integer `order`, defaulting to zero. Use a unique order within the output.
 - `target: 'js'` generates `esm.v1` and a separate `files` map. Only unnamed outputs are supported. The caller must publish those files before advancing the head and supply a trusted JS host. Both targets convert the three inputs to signed i32.
 - `buildEffect(source, fileName?)` compiles one TypeScript default function with three number inputs and one supported integer return expression. It returns `{ wasm, js }` bytes.
 
-For same-origin Wasm releases, `await openSystems('/content/rules/')` returns a browser reader. `await rules.prepare(['boost'])` refreshes the head and returns a staged revision or `undefined`. Handle delivery errors and keep the previous plan. At the permitted boundary pass the authorized revision to `rules.commit(revision)`. A multiplayer host must obtain approval separately.
+For same-origin Wasm releases, `await openSystems('/content/rules/')` returns a browser reader. `await rules.prepare(['offset'])` refreshes the head and returns a staged revision or `undefined`. Handle delivery errors and keep the previous plan. At the permitted boundary pass the authorized revision to `rules.commit(revision)`. Multi-user sessions require separate approval from the host.
 
 ## Publisher tools
 
 The Node.js compiler lives at `@automata-pinata/stream/compiler`. The installed CLI is `stream`. In a source checkout, use `node spike/cli.mjs` in its place. For the files above, the following commands check a static plan and compile an independent Wasm release.
 
 ```sh
-stream check heat.stream.ts
-stream explain heat.stream.ts --root Race
-stream build heat.stream.ts --out release-heat
-stream verify release-heat
-stream systems boost.stream.ts --target wasm --out release-boost
-stream graph release-boost --format dot
+stream check chart.stream.ts
+stream explain chart.stream.ts --root Chart
+stream build chart.stream.ts --out release-chart
+stream verify release-chart
+stream systems offset.stream.ts --target wasm --out release-offset
+stream graph release-offset --format dot
 ```
 
 `verify` checks a static release. `systems` and `effect` require a new or empty output directory. `systems` creates a fresh tree. Use the programmatic API with a retained author replica and previous head to advance an existing lineage. `stream effect pulse.ts --out pulse` writes `step.wasm`, `step.mjs` and an index for a standalone effect.
 
 The graph compiler parses source without executing the author’s module. Name declarations `*.stream.ts` or use a module-level `'use stream'` directive to opt into the Oxlint plugin’s `stream/pure-graph` rule. The compiler checks graph entries independently of lint configuration. Keep local helpers under the entry directory. Use plain inputs with string, finite number, boolean or independent `Uint8Array` values. Run the TypeScript checker separately.
 
-Use a default import such as `import snow from './snow.bin' with { type: 'bytes' }` or a literal `new URL('./snow.bin', import.meta.url)` for static assets. Restrict `assetRoots` to directories containing public data. The entry directory is the default. The publisher enforces regular files, permitted extensions and resolved paths inside those roots. Imported JSON is validated. Explicit `Asset.type` overrides the import type.
+Use a default import such as `import palette from './palette.bin' with { type: 'bytes' }` or a literal `new URL('./palette.bin', import.meta.url)` for static assets. Restrict `assetRoots` to directories containing public data. The entry directory is the default. The publisher enforces regular files, permitted extensions and resolved paths inside those roots. Imported JSON is validated. Explicit `Asset.type` overrides the import type.
 
 ### Native groups and application files
 

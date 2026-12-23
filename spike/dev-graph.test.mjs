@@ -11,7 +11,7 @@ import { projectTree } from './projection.mjs'
 
 const run = promisify(execFile)
 const cli = join(import.meta.dirname, 'cli.mjs')
-const winter = join(import.meta.dirname, 'examples/winter.mjs')
+const scrolling = join(import.meta.dirname, 'examples/scrolling.mjs')
 const effects = join(import.meta.dirname, '../examples/effects.stream.ts')
 const call = async (...args) => (await run(process.execPath, [cli, ...args], { env: {} })).stdout
 async function fixture(t) {
@@ -89,19 +89,19 @@ test('invalid and cyclic branches remain bounded and do not pass unchecked field
 
 test('static release graph pins the verified plan without requiring any asset objects', async (t) => {
   const out = await fixture(t)
-  const head = JSON.parse(await call('build', winter, '--out', out))
+  const head = JSON.parse(await call('build', scrolling, '--out', out))
   await rm(join(out, 'objects'), { recursive: true })
-  const source = JSON.parse(await call('graph', winter, '--root', 'ice', '--root', 'missing'))
-  const release = await readGraph(out, { roots: ['missing', 'ice'] })
+  const source = JSON.parse(await call('graph', scrolling, '--root', 'damping', '--root', 'missing'))
+  const release = await readGraph(out, { roots: ['missing', 'damping'] })
   assert.deepEqual(source, release)
   assert.equal(source.revision, head.revision)
   assert.deepEqual(
     source.nodes.filter((node) => node.demanded).map((node) => node.id),
-    ['road', 'ice', 'missing'],
+    ['data', 'damping', 'missing'],
   )
-  const dot = join(out, 'winter.dot')
+  const dot = join(out, 'scrolling.dot')
   assert.equal(await call('graph', out, '--format', 'dot', '--out', dot), '')
-  assert.match(await readFile(dot, 'utf8'), /"race" -> "snow" \[label="alongside"/)
+  assert.match(await readFile(dot, 'utf8'), /"chart" -> "highlight" \[label="alongside"/)
   await assert.rejects(call('graph', out, '--out', join(out, 'head.json')), /EEXIST/)
   await writeFile(join(out, 'plans', head.hash + '.json'), '{}')
   await assert.rejects(readGraph(out), /Content mismatch/)
@@ -110,7 +110,7 @@ test('static release graph pins the verified plan without requiring any asset ob
 test('system graph is identical to its verified release apart from sequence, without loading code', async (t) => {
   for (const target of ['wasm', 'js']) {
     const out = await fixture(t)
-    const flags = ['--target', target, '--inputs', '{"amount":3,"charged":false}']
+    const flags = ['--target', target, '--inputs', '{"amount":3,"double":false}']
     const options = ['--root', 'scale', '--at', '50', '--capability', 'esm.v1', '--capability', 'step.i32.v1']
     const source = JSON.parse(await call('graph', effects, ...flags, ...options))
     assert.equal(source.nodes[0].capability, target === 'wasm' ? 'step.i32.v1' : 'esm.v1')
@@ -139,7 +139,7 @@ test('graph rejects side effects, remote sources and invalid options without wri
   )
   assert.deepEqual(await readdir(root), ['graph.ts'])
   await assert.rejects(call('graph', 'https://example.invalid/graph.mjs'), /trusted local/)
-  await assert.rejects(call('graph', winter, '--format', 'html'), /--format/)
-  await assert.rejects(call('graph', winter, '--at', 'null'), /--at/)
-  await assert.rejects(call('check', winter, '--at', '1'), /Stream ·/)
+  await assert.rejects(call('graph', scrolling, '--format', 'html'), /--format/)
+  await assert.rejects(call('graph', scrolling, '--at', 'null'), /--at/)
+  await assert.rejects(call('check', scrolling, '--at', '1'), /Stream ·/)
 })
