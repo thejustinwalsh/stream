@@ -1,0 +1,19 @@
+[package]
+name = "automata_stream"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+repository = "https://github.com/thejustinwalsh/stream"
+description = "Deterministic revision handoffs for native and WebAssembly hosts"
+
+[lib]
+name = "stream"
+crate-type = ["rlib", "cdylib"]
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

@@ -1,0 +1,89 @@
+{
+  "name": "@automata-pinata/stream",
+  "version": "0.1.0-prototype.0",
+  "private": true,
+  "description": "Prepare immutable revisions and switch live resources at a host-controlled boundary",
+  "type": "module",
+  "bin": {
+    "stream": "spike/cli.mjs",
+    "stream-inspect": "devtools/server.mjs",
+    "stream-mcp": "devtools/mcp.mjs"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./live": {
+      "types": "./dist/live.d.ts",
+      "import": "./dist/live.js"
+    },
+    "./compiler": "./compiler.mjs",
+    "./asset-worker": "./dist/asset-worker.js",
+    "./graph": "./devtools/graph.mjs",
+    "./devtools": "./devtools/observer.mjs",
+    "./inspector": "./devtools/server.mjs",
+    "./oxlint": "./oxlint.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.6.0",
+    "@noble/hashes": "^2.5.0",
+    "loro-crdt": "1.21.1",
+    "rolldown": "1.5.1",
+    "zod": "4.6.6"
+  },
+  "peerDependencies": {
+    "koota": "0.7.0-canary.6a7de31"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
+    "esbuild": "0.28.2",
+    "koota": "0.7.0-canary.6a7de31",
+    "oxlint": "1.98.0",
+    "playwright": "1.66.0",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "typescript": "7.0.2"
+  },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts",
+    "compiler.mjs",
+    "compiler.d.mts",
+    "oxlint.mjs",
+    "spike/*.mjs",
+    "spike/*.d.mts",
+    "!spike/*.test.mjs",
+    "devtools/*.mjs",
+    "devtools/*.d.mts",
+    "!devtools/*.test.mjs",
+    "devtools/ui.css",
+    "devtools/index.html",
+    "docs/*.md",
+    "TESTING.md"
+  ],
+  "scripts": {
+    "prepack": "npm run build",
+    "build": "cargo rustc --locked --release --target wasm32-unknown-unknown --target-dir dist/target -- -C link-arg=-zstack-size=65536 && tsc -p tsconfig.json && node embed.mjs",
+    "test": "npm run build && cargo test --locked --target-dir dist/target && npm run test:unit && tsc -p examples/tsconfig.json && node examples/koota.ts && node examples/router.ts && npm run test:property",
+    "test:package": "npm run build && node --test tests/consumer.mjs",
+    "test:unit": "node --test 'tests/*.test.mjs' 'spike/*.test.mjs'",
+    "test:property": "node --test 'properties/*.test.mjs'",
+    "test:mutation": "node qa/mutations.mjs",
+    "test:browser": "node qa/react.mjs",
+    "verify": "npm test && npm run test:mutation && node --test tests/consumer.mjs && npm run test:browser"
+  },
+  "imports": {
+    "#stream-loro": {
+      "node": "loro-crdt",
+      "default": "loro-crdt/web"
+    }
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/thejustinwalsh/stream.git"
+  }
+}

@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>Stream Inspector</title>
+    <link rel="stylesheet" href="/ui.css" />
+    <script type="module" src="/ui.mjs"></script>
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg
+          width="33"
+          height="33"
+          viewBox="0 0 32 32"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="3.8"
+          aria-hidden="true"
+        >
+          <path d="M1 11h6c6 0 5-7 11-7h13M1 18h9c6 0 5-7 11-7h10M1 25h12c6 0 5-7 11-7h7" />
+        </svg>
+        <strong>Stream</strong> Inspector
+      </div>
+      <select id="session" aria-label="Session" disabled>
+        <option>Connecting…</option>
+      </select>
+      <div class="actions">
+        <span id="status" role="status">Connecting</span>
+        <button id="freeze" aria-label="Freeze" aria-pressed="false" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3v10M11 3v10" /></svg><span>Freeze</span>
+        </button>
+        <button id="download" title="Download snapshot as JSON" aria-label="Download snapshot" disabled>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1v9m-4-4 4 4 4-4M2 11v3h12v-3" /></svg>
+        </button>
+      </div>
+    </header>
+    <nav aria-label="Inspector views">
+      <button data-tab="graph" aria-pressed="true">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="3" cy="8" r="2" />
+          <circle cx="13" cy="3" r="2" />
+          <circle cx="13" cy="13" r="2" />
+          <path d="M5 8h1q2 0 2-2V5q0-2 2-2h1M6 8q2 0 2 2v1q0 2 2 2h1" />
+        </svg>
+        Graph
+      </button>
+      <button data-tab="worlds">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" />
+          <ellipse cx="8" cy="8" rx="3" ry="6.5" />
+          <path d="M2 8h12" />
+        </svg>
+        Worlds
+      </button>
+      <button data-tab="metrics">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 8h3l2-6 4 12 2-6h3" /></svg>
+        Metrics
+      </button>
+      <button data-tab="timeline">
+        <svg viewBox="0 0 16 16" aria-hidden="true">
+          <circle cx="8" cy="8" r="6.5" />
+          <path d="M8 4v4l3 1.5" />
+        </svg>
+        Timeline
+      </button>
+      <span id="revision"></span>
+    </nav>
+    <main>
+      <section id="empty"><h1>Connecting to Stream</h1></section>
+      <section id="graph" hidden>
+        <div class="workspace">
+          <div class="toolbar">
+            <label>
+              <svg viewBox="0 0 16 16" aria-hidden="true">
+                <circle cx="6.5" cy="6.5" r="5" />
+                <path d="m10 10 4 4" />
+              </svg>
+              <input id="search" type="search" placeholder="Find a feature…" aria-label="Search features" />
+            </label>
+            <select id="filter" aria-label="Filter features">
+              <option value="all">All states</option>
+              <option value="active">Active</option>
+              <option value="staged">Staged</option>
+              <option value="demanded">Demanded</option>
+              <option value="eligible">Eligible</option>
+              <option value="blocked">Blocked</option>
+            </select>
+            <span id="count"></span>
+          </div>
+          <div id="viewport">
+            <div id="canvas"></div>
+          </div>
+          <div class="legend">
+            <span class="active">Active</span><span class="staged">Staged</span>
+            <span class="demanded">Demanded</span><span class="eligible">Eligible</span
+            ><span class="blocked">Blocked</span>
+            <div id="pages" hidden>
+              <button id="prev" aria-label="Previous features">‹</button>
+              <span id="page"></span>
+              <button id="next" aria-label="Next features">›</button>
+            </div>
+          </div>
+        </div>
+        <aside id="details" aria-label="Feature details"></aside>
+      </section>
+      <section id="report" hidden></section>
+    </main>
+  </body>
+</html>
